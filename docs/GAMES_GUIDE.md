@@ -61,6 +61,7 @@ Pick the starter game closest to yours. Every one is a whole, working game with 
 | `baseplate` | An empty world: a baseplate and a spawn. For any game that doesn't fit another one. | [baseplate.md](games/templates/baseplate.md) |
 | `obby` | An obstacle course: jumps, lava, checkpoints, a moving platform, best times kept. | [obby.md](games/templates/obby.md) |
 | `shooter` | A first-person wave shooter: zombies, a blaster, cover, a scoreboard on the wall. | [shooter.md](games/templates/shooter.md) |
+| `tycoon` | A 3D park/base builder: grid placement with auto ground supports, income, upgrades, and coaster splines. | [tycoon.md](games/templates/tycoon.md) |
 | `racing` | A kart race: a countdown, three laps, places, best laps kept. | [racing.md](games/templates/racing.md) |
 | `rts` | Real-time strategy seen from above, with no avatar: workers, gold, soldiers, raiders, victory and defeat. | [rts.md](games/templates/rts.md) |
 | `world` | An open town: coins to collect, a car anyone can drive, a shop, townsfolk walking about. | [world.md](games/templates/world.md) |
@@ -105,21 +106,25 @@ The engine is the platform's. Your app's `sitemills.json` names the version it u
 
 `server/framework/docs/` has a page for each kind of game. Read the ones your game needs before you write that part:
 
+<!-- engine-docs:table -->
 | Page | Read it for |
 |---|---|
-| `rounds-and-shell.md` | Title screen, built-in loading screen, Pause menu, settings, minimap, server browser, private room codes (`export const shell`) and server round loops (`createRoundLoop`) |
-| `tools-and-prompts.md` | Held items & weapons (`Tool`, `Grip`, viewmodel ADS/recoil/`Reloading`, 3rd-person rigged-hand attachment & exact tip `Attachment`s); `ProximityPrompt` |
-| `world.md` | Rolling terrain (`FillHeightmap`, `HeightAt`), `MaterialVariant.OrmMap`, `MeshPart` models, animated `modelCharacter`s, and 3-scale outdoor level dressing |
-| `animation.md` | Locomotion stride sync, `Crouching`, `AimPitch`, `SetBonePose`, GPU `MeshPart.Motion` for unrigged creatures/flora, emotes, and tracks |
-| `effects.md` | Golden-hour lighting, `Atmosphere`, flipbook `ParticleEmitter`s, fireworks, waterfalls, muzzle flashes & tracers, lights, decals, and post-processing |
-| `cameras.md` | Over-the-shoulder, chase, top-down, side-on, fixed horror cameras, and cutscenes |
-| `vehicles.md` | Cars, wheel suspension, gears, handbrake, and client-simulated driving |
-| `npcs.md` | NPCs that walk and find paths; crowds; collision groups |
-| `strategy.md` | RTS / top-down games with no avatar: camera over the map, picking units, highlights, orders |
-| `editables.md` | Procedural `EditableMesh` (`Shapes.sweep`, `extrude`, `lathe`, `box`) and `EditableImage` |
-| `movers.md` | Knockback, dashes, flying, hovering platforms, and shape-casts (`Spherecast`, `Blockcast`) |
-| `gui.md` | Responsive `ScreenGui`s, `BillboardGui`s, `SurfaceGui`s, gradients, rich text, notifications |
-| `chat.md` | Chat channels, commands, announcements, and NPC bubbles |
+| `rounds-and-shell.md` | **Every game.** Title screen, the built-in loading screen, Pause Menu (`Esc`), mouse/display/custom settings (`shell.settings`), custom actions (`shell.actions`), declarative keybinds (`shell.controls`), optional tactical minimap (`shell.minimap`), server browser and private room codes (`export const shell`); server match loop (`createRoundLoop`: Lobby, Countdown, Match, Results, interactive spectator bar); moving parties between rooms (`TeleportService`); idle players (`Player.Idled`, the 20-minute disconnect, `idleTimeoutMinutes`). |
+| `combat.md` | Reusable weapon & combat kit (`createWeaponSystem` + `mountWeaponClient`): server hitscan/pellets, headshots, friendly-fire checks, magazines & reload, ADS sights/scope, hitmarkers, muzzle flash & selective tracers, and NPC bot firing. |
+| `builder.md` | Reusable grid/tycoon builder (`createGridBuilder`), automatic full-height ground supports (`buildSupports`), smooth banked 3D coaster/rail splines (`sampleTrackPath` + `advanceCoasterSpeed`), and desktop + mobile top-down camera (`mountTopDownCamera`). |
+| `tools-and-prompts.md` | A tool a player holds and clicks with (a blaster, a sword): `Tool`, `Grip`, the first-person viewmodel with aiming down sights, recoil and `Reloading`, third-person hands and tip `Attachment`s; a button to press on a part (`ProximityPrompt`). |
+| `cameras.md` | The default camera, and cameras of the game's own: over the shoulder, top-down, side-on, chasing a car, fixed horror cameras; a cutscene in step for every player; shaking it (`camera.Shake`). |
+| `vehicles.md` | A car: a body, a VehicleSeat and VehicleWheels, suspension, gears and a handbrake; driven on the driver's own screen; tuning from arcade to sim; AI drivers; contraptions on motors. |
+| `npcs.md` | NPCs that walk and find paths; many at once (an army, a crowd); collision groups, so things pass through each other. A guard that sees, hears, chases and searches (game code to adapt); ground that costs more, doors and ladders for paths. |
+| `strategy.md` | A game with no avatar: a camera over the map, picking and highlighting units, orders (strategy, tower defense). |
+| `world.md` | Terrain (`FillHeightmap`, `HeightAt`) and its materials (`MaterialVariant.OrmMap`); 3D models from the game asset library (`MeshPart`); characters drawn as animated models (`modelCharacter`); dressing a level. |
+| `editables.md` | Shapes and pictures made in code (`Shapes.sweep`, `Shapes.extrude`, `Shapes.lathe`, `EditableMesh`, `EditableImage`): rounded crates, columns, walls with windows, roads and tracks; a ramp or rock that fits the place, a flag, a sign, a texture. Turning one thing into another, for every player (`Morph.into`: a bee into a car, a crate into a chest). |
+| `animation.md` | How characters move their bodies: a sword swing or a wave from a script (`LoadAnimation`; tracks that fade in, fade out and blend: `Play(fadeTime, weight, speed)`, `Stop(fadeTime)`, `AdjustWeight`), emotes, steps that keep pace with the ground, `Crouching` and `AimPitch`, turning a joint (`SetBonePose`: an arm that aims); creatures and plants moved on the GPU (`MeshPart.Motion`). |
+| `effects.md` | Lighting moods (golden hour, night); fire, smoke, sparkles, fireworks, waterfalls, muzzle flashes and tracers; particles (flipbooks, 3D particles with `ParticleEmitter`'s `MeshId`, `VelocityParallel` sparks), explosions and lights; the sky and air (`Atmosphere`); dissolves and glows on a part's surface (`BasePart.Vfx`, `VfxDissolve`, the built-in `vfx:*` masks); beams (`Beam.Jitter` for lightning), trails, signs and tiles on parts; the picture's colour, blur, focus and sun rays. |
+| `movers.md` | Pushing a character or a part: knockback, a dash, flying, a hovering platform (`BodyVelocity`, `LinearVelocity`, `AlignPosition` and the rest); thick raycasts (`Spherecast`, `Blockcast`). |
+| `gui.md` | GUIs that fit any screen (`ScreenGui`: aspect ratio, size limits, automatic size), gradients, rich text, notifications, hiding the player list or hotbar; a GUI over or on a part (`BillboardGui`, `SurfaceGui`: a name tag, a sign, a scoreboard, a shop's screen). |
+| `chat.md` | Doing something with chat (it's there without code): channels, commands, announcements, who hears what, words over an NPC (bubbles). |
+<!-- /engine-docs:table -->
 
 Where those pages say `agent.gameAssets.search(...)`, that's the SiteMills agent's way to search the asset library. From the CLI, it's `sitemills-cli game-assets search` ([section 6](#6-art-and-sound-from-the-asset-library)).
 
@@ -244,7 +249,7 @@ sitemills-cli game-assets blender-model remix_car.py \
 
 - **Linked project folders:** inside a folder created by `game create`, `export`, or `import`, you can omit `--project` and the CLI reads `.sitemills/project.json` automatically. Otherwise pass `--project <projectId>` (or the project's site address).
 - **Headless Blender (`blender-model`):** runs a sandboxed Blender Python script (`bpy`, `bmesh`, `mathutils`, plus built-in helpers `clear_scene`, `load_glb`, `get_bounds`, `snap_to`, `span_between`, `make_material`, `assign_material`, `recolor`, `merge_materials`, `kitbash_attach`, `bake_action`, `bake_wave_chain`, `make_vfx_arc`, `make_vfx_ring`, `make_vfx_cone`, `make_vfx_dome`, `make_vfx_bolt`, `make_vfx_shards`, `audit_scene`, `scene_stats`). Stage up to 4 CC0 library URLs or project `/assets/....glb` paths with repeatable `--input alias=urlOrPath` flags, add `--auto-orient` to rotate non-rigged vehicles/weapons/props so their front faces `-Z`, and pass `--no-animations` to omit exported actions. Use `get_bounds`, `snap_to`, `span_between`, `merge_materials`, and `audit_scene` for flush multi-part assemblies with low draw calls, `bake_wave_chain` for looping secondary motion on compact bone chains (capes, tails, banners, antennae), and `make_vfx_*` flow-UV builders (paired with `BasePart.Vfx`, `VfxDissolve`, `ParticleEmitter.MeshId`, `Beam.Jitter`, and built-in `vfx:*` masks/flipbooks) for custom real-time 3D VFX. Free of build credits (except optional `--auto-orient` vision alignment), SHA-256 cached per project, and rate-limited (8/min, 150/day, max 2 concurrent).
-- **Mobile-friendly poly budget:** generated 3D models are grounded, meshopt-compressed, and simplified to **10,000 triangles** by default (`generate-model`, pass `--max-triangles <1000..50000>`) or **30,000 triangles** by default (`blender-model`, pass `--max-triangles <100..100000>`).
+- **Mobile-friendly poly budget:** generated 3D models are grounded, meshopt-compressed, and simplified to **10,000 triangles** by default (`generate-model`, pass `--max-triangles <1000..50000>`) or **15,000 triangles** by default (`blender-model`, pass `--max-triangles <500..50000>`).
 - **Humanoid auto-rigging (`--rig`):** pass `--rig` on `generate-model` to rig a standing humanoid character with `Idle`, `Walk`, and `Run` clips ready for `modelCharacter(name, url, clips)`. Auto-rigging can take 2–4 minutes (the CLI waits up to 5 minutes). Only use `--rig` for standing biped humanoids — omit it for vehicles, animals, weapons, buildings, or static props.
 - **Permissions, caching & quotas:** generation requires the **Owner** or **Developer** role on the target project and uses build credits. Results are saved to the project and cached by prompt and options, so repeating the same request returns the cached asset at no extra cost. Daily generation limits depend on your plan (Free: 5 materials / 3 models; Basic: 15 / 10; Advanced: 30 / 25; Ultra: 100 / 50).
 - **Machine-readable output:** pass `--json` to print the full metadata, URLs, bone count, and `clips` map.
@@ -257,6 +262,8 @@ sitemills-cli game-assets blender-model remix_car.py \
   - Everyone who opens the game joins a room of up to 16 players.
   - The room runs the game's server: `place.ts` and its physics at 60 steps a second.
   - It sends each player what changed 20 times a second.
+  - A loose part near a player (within 32 studs of their character) is simulated by that player's page, as on Roblox, so it moves at once when they walk or drive into it. A part the server's script drives every frame (a hovering platform, a ball the server referees) should stay the server's: `part.SetNetworkOwner()`. ENGINE.md, "Who simulates a loose part", has the rest.
+  - A player who gives no input for 20 minutes is disconnected, as on Roblox, and their page offers Rejoin. `engineRoom(place, { idleTimeoutMinutes })` sets 5 to 60 minutes for the game's rooms.
 - **Saving:**
   - `DataStoreService` keeps data between visits, per key: `GetAsync`, `SetAsync`, `UpdateAsync`, and ordered stores for leaderboards.
   - When the platform restarts a room's server (a deploy), players move to a fresh one and keep what the game saved.

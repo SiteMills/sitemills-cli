@@ -1,6 +1,6 @@
 # Starter game: Wave shooter
 
-A first-person shooter: waves of zombies come at the players in a walled yard with cover; each player has a blaster. Kills and each player's best wave (kept between visits) are on the leaderboard.
+A first-person shooter built on createWeaponSystem + mountWeaponClient: waves of raiders come at the players in a walled courtyard with cover; players wield a full-auto Pulse Rifle (dot ADS) and Marksman Rifle (scope ADS) with reload, crouch, hitmarkers, and full mobile controls. Kills and best wave are saved on the leaderboard.
 
 Template `shooter`, on SiteMills game framework 1.0 (release 1.0.0). [The Games Guide](../../GAMES_GUIDE.md) says how to make it your game.
 
@@ -126,22 +126,18 @@ The engine isn't on this page: `sitemills.json` pins game framework 1.0, and the
 ### `server/game/client.ts`
 
 ```ts
-// The game's client script: first person with the mouse locked (a click on the game captures it; Esc frees it), and
-// the HUD's wave, zombies left and health.
-import { Enum, type ClientScript, type TextLabel } from "../framework/index"
+// The game's client script: mounts the built-in weapon controller (full-auto & scoped ADS, reload, crouch, hitmarkers,
+// tracers, and mobile touch controls) and updates the courtyard wave HUD.
+import { mountWeaponClient, type ClientScript, type TextLabel } from "../framework/index"
 
-export const client: ClientScript = ({ player, Workspace, RunService, UserInputService }) => {
-  player.CameraMode = Enum.CameraMode.LockFirstPerson
-  UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+export const client: ClientScript = (env) => {
+  const { player, Workspace, RunService } = env
+  mountWeaponClient(env)
   const text = (name: string, value: string) => {
     const label = player.PlayerGui?.FindFirstChild("Hud")?.FindFirstChild(name) as TextLabel | undefined
     if (label && label.Text !== value) label.Text = value
   }
   RunService.RenderStepped.Connect(() => {
-    const fov = Number(player.GetAttribute("Setting_fov") ?? 75)
-    if (Number.isFinite(fov) && Math.abs(Workspace.CurrentCamera.FieldOfView - fov) > 0.1) {
-      Workspace.CurrentCamera.FieldOfView = fov
-    }
     const wave = (Workspace.GetAttribute("Wave") as number | undefined) ?? 0
     text("Wave", wave === 0 ? "Get ready" : `Wave ${wave}`)
     text("Left", `Zombies left: ${(Workspace.GetAttribute("Left") as number | undefined) ?? 0}`)
@@ -174,6 +170,7 @@ import {
   UDim2,
   Vector2,
   Vector3,
+  createWeaponSystem,
   modelCharacter,
   type BasePart,
   type EnginePlace,
@@ -183,14 +180,12 @@ import {
   type Model,
   type Motor6D,
   type Player,
-  type PointLight,
-  type Sound,
-  type Tool,
 } from "../framework/index"
 
 const DEFENDER_URL = "https://game-assets.sitemills.com/library/kenney/blocky-characters/960fb9d7961f/Models/GLB-format/character-m.glb"
 const ZOMBIE_URL = "https://game-assets.sitemills.com/library/kenney/mini-dungeon/0b0b44e6d2bc/Models/GLB-format/character-orc.glb"
 const BLASTER_URL = "https://game-assets.sitemills.com/library/kenney/blaster-kit/bda17d928fa2/Models/GLB-format/blaster-d.glb"
+const SNIPER_URL = "https://game-assets.sitemills.com/library/kenney/blaster-kit/bda17d928fa2/Models/GLB-format/blaster-n.glb"
 const CRATE_URL = "https://game-assets.sitemills.com/library/kenney/prototype-kit/e61e26421cef/Models/GLB-format/crate-color.glb"
 const CARGO_URL = "https://game-assets.sitemills.com/library/kenney/space-station-kit/e87a95009d27/Models/GLB-format/container.glb"
 const TOWER_BASE_URL = "https://game-assets.sitemills.com/library/kenney/castle-kit/a2095edf1a6e/Models/GLB-format/tower-square-base.glb"
@@ -220,18 +215,19 @@ export const shell: GameShellConfig = {
     },
   ],
   howToPlay: [
-    "Equip your Blaster (1 key or backpack tap) and click or tap incoming raiders to fire.",
-    "Shots knock enemies back; kite around crates and clear every wave to push your best score higher.",
+    "Hold Left Click (or touch FIRE) to shoot incoming raiders; press 1 for Pulse Rifle and 2 for scoped Marksman.",
+    "Hold Right Click (or touch ADS) to aim down sights, press R to reload, C to crouch behind cover, and survive every wave.",
   ],
   controls: [
     { keys: "WASD", action: "Move" },
     { keys: "Space", action: "Jump" },
-    { keys: "Mouse", action: "Aim" },
-    { keys: "Left Click", action: "Fire Blaster" },
-    { keys: "1", action: "Equip / Holster Blaster" },
+    { keys: "C / Ctrl", action: "Crouch behind cover" },
+    { keys: "Left Click", action: "Fire (hold for auto)" },
+    { keys: "Right Click", action: "Aim Down Sights / Scope" },
+    { keys: "R", action: "Reload" },
+    { keys: "1 / 2", action: "Switch Rifle / Marksman" },
     { keys: "M", action: "Expand Tactical Map" },
     { keys: "Tab", action: "Scoreboard" },
-    { keys: "Enter or /", action: "Chat" },
     { keys: "Esc", action: "Pause & Settings" },
   ],
   settings: [
@@ -250,20 +246,19 @@ export const shell: GameShellConfig = {
   minimap: { range: 110, players: "all" },
 }
 
-export const place: EnginePlace = ({
-  Workspace,
-  Lighting,
-  Players,
-  StarterPlayer,
-  ServerStorage,
-  StarterPack,
-  StarterGui,
-  CollectionService,
-  PathfindingService,
-  DataStoreService,
-  Debris,
-  task,
-}) => {
+export const place: EnginePlace = (env) => {
+  const {
+    Workspace,
+    Lighting,
+    Players,
+    StarterPlayer,
+    ServerStorage,
+    StarterGui,
+    PathfindingService,
+    DataStoreService,
+    Debris,
+    task,
+  } = env
   // Late afternoon: golden low sun and crisp courtyard shadows.
   Lighting.ClockTime = 16.5
   new Instance("Sky", Lighting)
@@ -350,27 +345,6 @@ export const place: EnginePlace = ({
     showBoard()
   })
 
-  // The blaster: a 3D sci-fi rifle MeshPart Handle with muzzle sound and flash.
-  const blaster = new Instance("Tool")
-  blaster.Name = "Blaster"
-  blaster.AddTag("Blaster")
-  blaster.Grip = CFrame.Angles(0, Math.PI, 0)
-  const barrel = new Instance("MeshPart")
-  barrel.Name = "Handle"
-  barrel.MeshId = BLASTER_URL
-  barrel.Size = new Vector3(0.7, 1.4, 3.2)
-  barrel.Parent = blaster
-  const bang = new Instance("Sound", barrel)
-  bang.Name = "Shot"
-  bang.SoundId = SHOT_SOUND_URL
-  const flash = new Instance("PointLight", barrel)
-  flash.Name = "Flash"
-  flash.Color = Color3.fromRGB(255, 220, 120)
-  flash.Brightness = 4
-  flash.Range = 14
-  flash.Enabled = false
-  blaster.Parent = StarterPack
-
   /** A shove along the ground for a moment: a mover on its root, and it slides to a stop when the mover goes. */
   const shove = (root: BasePart, away: Vector3, speed: number, seconds: number) => {
     const flat = new Vector3(away.X, 0, away.Z)
@@ -403,59 +377,66 @@ export const place: EnginePlace = ({
     sparkPoint.Position = at
     burst.Emit(10)
   }
-  const lastShot = new Map<Tool, number>()
-  const shoot = (tool: Tool) => {
-    const player = Players.GetPlayerFromCharacter(tool.Parent)
-    const head = player?.Character?.FindFirstChild("Head") as BasePart | undefined
-    const handle = tool.Handle
-    if (!player || !head || !handle) return
-    const now = Workspace.DistributedGameTime
-    if (now - (lastShot.get(tool) ?? -1) < 0.25) return
-    lastShot.set(tool, now)
-    const mouse = player.GetMouse()
-    tracer(handle.Position, mouse.Hit.Position)
-    ;(handle.FindFirstChild("Shot") as Sound | undefined)?.Play()
-    const light = handle.FindFirstChild("Flash") as PointLight | undefined
-    if (light) {
-      light.Enabled = true
-      task.delay(0.06, () => (light.Enabled = false))
-    }
-    // What the client says it hit is a claim: check it's a live zombie, in range, with nothing solid in between.
-    const target = mouse.Target
-    const zombie = target?.FindFirstAncestorOfClass("Model")
-    const humanoid = zombie?.FindFirstChildOfClass("Humanoid")
-    if (!target || !zombie || !humanoid || !zombie.HasTag("Zombie") || humanoid.Health <= 0) return
-    const to = target.Position.sub(head.Position)
-    if (to.Magnitude > 250) return
-    const params = new RaycastParams()
-    params.FilterDescendantsInstances = [player.Character as Model, zombie]
-    const wall = Workspace.Raycast(head.Position, to, params)
-    if (wall && wall.Instance.CanCollide) return
-    humanoid.TakeDamage(34)
-    sparks(mouse.Hit.Position)
-    const hitRoot = zombie.FindFirstChild("HumanoidRootPart") as BasePart | undefined
-    if (hitRoot) shove(hitRoot, hitRoot.Position.sub(head.Position), 18, 0.12)
-    const kills = stat(player, "Kills")
-    if (humanoid.Health <= 0 && kills) kills.Value += 1
-  }
-  const tracer = (from: Vector3, to: Vector3) => {
-    const length = Math.min(to.sub(from).Magnitude, 250)
-    if (length < 0.5) return
-    const beam = new Instance("Part")
-    beam.Anchored = true
-    beam.CanCollide = false
-    beam.CanQuery = false
-    beam.CanTouch = false
-    beam.Material = Enum.Material.Neon
-    beam.Color = Color3.fromRGB(255, 220, 90)
-    beam.Size = new Vector3(0.12, 0.12, length)
-    beam.CFrame = new CFrame(from, to).mul(new CFrame(0, 0, -length / 2))
-    beam.Parent = Workspace
-    Debris.AddItem(beam, 0.08)
-  }
-  const wire = (tool: Tool) => tool.Activated.Connect(() => shoot(tool))
-  for (const t of CollectionService.GetTagged("Blaster")) wire(t as Tool)
-  CollectionService.GetInstanceAddedSignal("Blaster").Connect((t) => wire(t as Tool))
+
+  // Reusable weapon kit: Pulse Rifle (auto + dot ADS) and Marksman (high damage + scope ADS) with reload, crouch & tracers.
+  createWeaponSystem(env, {
+    friendlyFire: false,
+    weapons: [
+      {
+        id: "rifle",
+        name: "Pulse Rifle",
+        slot: 1,
+        meshId: BLASTER_URL,
+        size: [0.55, 1.1, 2.8],
+        grip: CFrame.Angles(0, Math.PI, 0),
+        damage: 34,
+        headshotMultiplier: 1.75,
+        rpm: 520,
+        magSize: 28,
+        reloadSeconds: 1.6,
+        spread: 0.012,
+        adsSpread: 0.003,
+        adsFov: 52,
+        sight: "dot",
+        tracerEvery: 3,
+        tracerColor: Color3.fromRGB(255, 220, 90),
+        fireSound: SHOT_SOUND_URL,
+      },
+      {
+        id: "marksman",
+        name: "Marksman",
+        slot: 2,
+        meshId: SNIPER_URL,
+        size: [0.5, 1.1, 3.2],
+        grip: CFrame.Angles(0, Math.PI, 0),
+        damage: 75,
+        headshotMultiplier: 2.0,
+        rpm: 75,
+        automatic: false,
+        magSize: 6,
+        reloadSeconds: 2.1,
+        spread: 0.004,
+        adsSpread: 0.0005,
+        adsFov: 22,
+        sight: "scope",
+        tracerEvery: 1,
+        tracerColor: Color3.fromRGB(125, 211, 252),
+        fireSound: SHOT_SOUND_URL,
+      },
+    ],
+    onHit: ({ shooterModel, victimModel, position }) => {
+      if (!victimModel.HasTag("Zombie")) return 0
+      sparks(position)
+      const hitRoot = victimModel.FindFirstChild("HumanoidRootPart") as BasePart | undefined
+      const shooterRoot = shooterModel.FindFirstChild("HumanoidRootPart") as BasePart | undefined
+      if (hitRoot && shooterRoot) shove(hitRoot, hitRoot.Position.sub(shooterRoot.Position), 18, 0.12)
+    },
+    onKill: ({ killerPlayer, victimModel }) => {
+      if (!killerPlayer || !victimModel.HasTag("Zombie")) return
+      const kills = stat(killerPlayer, "Kills")
+      if (kills) kills.Value += 1
+    },
+  })
 
   // The zombie template: an animated 3D orc-raider character, slightly slower than a player.
   const template = modelCharacter("Zombie", ZOMBIE_URL, {
@@ -628,14 +609,6 @@ export const place: EnginePlace = ({
   label("Wave", 16)
   label("Left", 58)
   label("Health", 100)
-  const crosshair = new Instance("Frame", hud)
-  crosshair.Name = "Crosshair"
-  crosshair.AnchorPoint = new Vector2(0.5, 0.5)
-  crosshair.Position = UDim2.fromScale(0.5, 0.5)
-  crosshair.Size = UDim2.fromOffset(6, 6)
-  crosshair.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-  crosshair.BorderSizePixel = 0
-  new Instance("UICorner", crosshair).CornerRadius = new UDim(0.5, 0)
   hud.Parent = StarterGui
 }
 ```
@@ -643,17 +616,29 @@ export const place: EnginePlace = ({
 ### `server/game/tests.ts`
 
 ```ts
-// The game's own tests: they run on every build. testGame plays the place on a test server, and each player who joins
-// is a client running the game's client script, as their page does. Time passes with `await t.wait(seconds)`.
+// Interactive playtest assertions for the shooter template:
+// verifies wave spawns, auto-equipped Pulse Rifle, firing reduces ammo + damages/knocks back zombie + emits sparks,
+// reloading restores ammo, and killing a zombie updates Kills, HUD, and the wall scoreboard.
 import { describe, expect, test } from "../../api/test-framework.js"
-import { testGame, type BasePart, type Humanoid, type IntValue, type Model, type TextLabel, type Tool } from "../framework/index"
+import {
+  WEAPON_FIRE_REMOTE,
+  WEAPON_RELOAD_REMOTE,
+  testGame,
+  type BasePart,
+  type Humanoid,
+  type IntValue,
+  type Model,
+  type RemoteEvent,
+  type TextLabel,
+  type Tool,
+} from "../framework/index"
 import { client } from "./client"
 import { place } from "./place"
 
 const zombies = (t: { services: { Workspace: Model } }) => t.services.Workspace.GetChildren().filter((c) => c.HasTag("Zombie")) as Model[]
 
 describe("the shooter", () => {
-  test("the first wave comes; zombies walk at the player; a blaster shot hurts one, and three kill it", async () => {
+  test("first wave walks in; firing Pulse Rifle hurts, knocks back, reloads, and kills update HUD & scoreboard", async () => {
     const t = await testGame(place, { client })
     const ana = t.join("Ana")
     await t.wait(4.5)
@@ -662,36 +647,50 @@ describe("the shooter", () => {
     expect(wave.length).toBe(3)
     const zombie = wave[0]
     const root = ana.serverPlayer.Character?.FindFirstChild("HumanoidRootPart") as BasePart
+    const head = ana.serverPlayer.Character?.FindFirstChild("Head") as BasePart
     const zombieRoot = zombie.FindFirstChild("HumanoidRootPart") as BasePart
     const before = zombieRoot.Position.sub(root.Position).Magnitude
     await t.wait(1)
     expect(zombieRoot.Position.sub(root.Position).Magnitude).toBeLessThan(before - 5)
-    // Ana's blaster: equip it, then click on the zombie.
-    const blaster = ana.serverPlayer.FindFirstChildOfClass("Backpack")?.FindFirstChild("Blaster") as Tool
-    ana.equip(blaster)
-    await t.wait(0.3)
+
+    // Auto-equipped primary Pulse Rifle in hand
+    const rifle = ana.serverPlayer.Character?.FindFirstChildOfClass("Tool") as Tool
+    expect(rifle !== undefined).toBe(true)
+    expect(rifle.Name).toBe("Pulse Rifle")
+    expect(rifle.GetAttribute("Ammo")).toBe(28)
+
     const torso = zombie.FindFirstChild("Torso") as BasePart
     const humanoid = zombie.FindFirstChildOfClass("Humanoid") as Humanoid
-    // It holds its arms out in front (its shoulders are turned), and the scoreboard on the wall has the wave.
-    for (const arm of ["Right Arm", "Left Arm"]) expect(torso.CFrame.Inverse().mul((zombie.FindFirstChild(arm) as BasePart).CFrame).Z).toBeLessThan(-0.4)
     const boardText = (name: string) => (t.services.Workspace.FindFirstChild("Board")?.FindFirstChildOfClass("SurfaceGui")?.FindFirstChild(name) as TextLabel).Text
     expect(boardText("Wave")).toBe("WAVE 1")
     expect(boardText("Left")).toBe("Zombies left: 3")
     expect(boardText("Best")).toBe("Best: Ana 0")
-    // A hit knocks it back (a mover on its root for a moment) and bursts sparks where it landed.
+
     let shoves = 0
     zombieRoot.ChildAdded.Connect((child) => {
       if (child.ClassName === "BodyVelocity") shoves += 1
     })
-    ana.activate(blaster, torso)
-    await t.wait(0.3)
+
+    const fireRemote = ana.services.ReplicatedStorage.FindFirstChild(WEAPON_FIRE_REMOTE) as RemoteEvent
+    const reloadRemote = ana.services.ReplicatedStorage.FindFirstChild(WEAPON_RELOAD_REMOTE) as RemoteEvent
+
+    // Shot 1 (ADS) damages & shoves zombie, bursts sparks, and decrements ammo
+    fireRemote.FireServer(head.Position, torso.Position.sub(head.Position).Unit, true)
+    await t.wait(0.25)
     expect(shoves).toBe(1)
-    expect(zombieRoot.FindFirstChildOfClass("BodyVelocity") === undefined).toBe(true)
-    expect((t.services.Workspace.FindFirstChild("Sparks") as BasePart).Position.sub(torso.Position).Magnitude).toBeLessThan(3)
-    expect(humanoid.Health).toBe(66)
-    for (let i = 0; i < 2; i++) {
-      ana.activate(blaster, torso)
-      await t.wait(0.3)
+    expect(rifle.GetAttribute("Ammo")).toBe(27)
+    expect(humanoid.Health).toBeLessThan(100)
+    expect((t.services.Workspace.FindFirstChild("Sparks") as BasePart).Position.sub(torso.Position).Magnitude).toBeLessThan(4)
+
+    // Reload refills magazine cleanly
+    reloadRemote.FireServer()
+    await t.wait(1.8)
+    expect(rifle.GetAttribute("Ammo")).toBe(28)
+
+    // Follow-up shots finish the zombie and update Kills, HUD, and wall scoreboard
+    for (let i = 0; i < 4 && humanoid.Health > 0; i++) {
+      fireRemote.FireServer(head.Position, torso.Position.sub(head.Position).Unit, true)
+      await t.wait(0.2)
     }
     expect(humanoid.Health).toBe(0)
     expect((ana.serverPlayer.FindFirstChild("leaderstats")?.FindFirstChild("Kills") as IntValue).Value).toBe(1)

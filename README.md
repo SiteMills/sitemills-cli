@@ -612,8 +612,8 @@ How the CLI stays current depends on how you installed it:
 - `--no-seamless`: Disable toroidal seamless edge blending on `game-assets generate-material`.
 - `--reference-image <key>`: Existing project media image path for image-to-3D on `game-assets generate-model`.
 - `--quality <tier>`: Model detail tier for `game-assets generate-model` (`standard` or `high`).
-- `--height <metres>`: Target standing height in metres (`0.1` to `25.0` for `generate-model`; `0.05` to `100.0` for `blender-model`).
-- `--max-triangles <n>`: Maximum triangle count for `game-assets search`, `generate-model` (`1000` to `50000`), or `blender-model` (`100` to `100000`).
+- `--height <metres>`: Target standing height in metres (`0.1` to `25.0` for `generate-model`; `0.05` to `50.0` for `blender-model`).
+- `--max-triangles <n>`: Maximum triangle count for `game-assets search`, `generate-model` (`1000` to `50000`, default `10000`), or `blender-model` (`500` to `50000`, default `15000`).
 - `--rig`: Auto-rig a standing humanoid character with `Idle`/`Walk`/`Run` clips on `game-assets generate-model` (takes 2–4 minutes).
 - `--input <alias=urlOrPath>`: Stage a CC0 library `.glb` URL or project `/assets/....glb` path for `load_glb(alias)` in `game-assets blender-model` (repeatable, up to 4).
 - `--auto-orient`: Auto-rotate a non-rigged directional model so its front faces `-Z` on `game-assets blender-model`.
