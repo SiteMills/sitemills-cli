@@ -47,7 +47,10 @@ Store `result.connectedAccountId` in your database; ad-hoc accounts are not stor
 To support local tests without live Stripe credentials, check for an explicit mock prefix such as `acct_mock_` before calling `ctx.orders.getStatus` or passing `connectedAccountId` to `ctx.orders.checkout`:
 
 ```typescript
-export async function getSellerPayoutStatus(ctx: any, acc: { id: string; accountId: string; pendingOnboardingUrl: string | null }) {
+// server/lib/payouts.ts
+export const routes = {}; // Private helper — never expose caller-supplied seller account IDs over HTTP
+
+export async function getSellerPayoutStatus(ctx: any, acc: { id: string; userId: string; accountId: string; pendingOnboardingUrl: string | null }) {
     if (!acc.accountId || acc.accountId.startsWith('acct_mock_')) {
         return { paymentsEnabled: true, onboardingUrl: null };
     }
@@ -57,7 +60,7 @@ export async function getSellerPayoutStatus(ctx: any, acc: { id: string; account
 
     if (paymentsEnabled && acc.pendingOnboardingUrl) {
         await ctx.db.collection('bank_accounts').updateOne(
-            { id: acc.id },
+            { id: acc.id, userId: acc.userId },
             { $set: { pendingOnboardingUrl: null } }
         );
         return { paymentsEnabled: true, onboardingUrl: null };
@@ -73,7 +76,7 @@ export async function getSellerPayoutStatus(ctx: any, acc: { id: string; account
         const onboardingUrl = linkRes?.onboardingUrl ?? null;
         if (onboardingUrl) {
             await ctx.db.collection('bank_accounts').updateOne(
-                { id: acc.id },
+                { id: acc.id, userId: acc.userId },
                 { $set: { pendingOnboardingUrl: onboardingUrl } }
             );
         }
@@ -82,6 +85,26 @@ export async function getSellerPayoutStatus(ctx: any, acc: { id: string; account
 
     return { paymentsEnabled, onboardingUrl: acc.pendingOnboardingUrl };
 }
+```
+
+Expose payout status checks to signed-in sellers via an authenticated public route that looks up only the caller's own `bank_accounts` record (`ctx.user.id`):
+
+```typescript
+// server/handlers/payouts.ts
+import { getSellerPayoutStatus } from '../lib/payouts';
+
+export async function getMyPayoutStatus(ctx: any) {
+    if (!ctx.user?.id) {
+        throw new Error('Authentication required');
+    }
+    const acc = await ctx.db.collection('bank_accounts').findOne({ userId: ctx.user.id });
+    if (!acc) {
+        return { paymentsEnabled: false, onboardingUrl: null };
+    }
+    return await getSellerPayoutStatus(ctx, acc);
+}
+
+export const routes = { getMyPayoutStatus };
 ```
 
 ## 3. Routing Checkout to a Seller Account
@@ -138,4 +161,6 @@ export async function finalizeSellerPayment(ctx: any, { sessionId }: { sessionId
 
     return { success: true, status };
 }
+
+export const routes = { finalizeSellerPayment };
 ```

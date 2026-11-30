@@ -4,6 +4,7 @@ The backend runtime exposes `ctx.orders` for project-level Stripe Connect setup,
 
 Read the focused topic page that matches your task before implementing a specific workflow:
 - Checkout sessions, taxes, shipping, discounts, custom fields, expiration, and receipt fields: `docs/ctx-orders-checkout.md`
+- Storefront order lifecycle webhooks (`export const orderWebhooks = { ... }`), race-safe single `fulfilOrder` pattern, and inventory holds: `docs/ctx-orders-order-events.md`
 - Recurring billing, free trials, cancellations, and Stripe billing portals: `docs/ctx-orders-subscriptions.md`
 - Multi-tenant marketplace / landlord payouts and sub-merchant onboarding: `docs/ctx-orders-marketplace.md`
 
@@ -23,6 +24,7 @@ Read the focused topic page that matches your task before implementing a specifi
 | Merchant Onboarding & Status | `enablePayments`, `createAdHocOnboardingLink` (`createCustomAccountOnboardingLink`), `getStatus` (`status`) | This doc & `docs/ctx-orders-marketplace.md` |
 | Hosted Checkout & Session Read | `checkout` (`createCheckoutSession`), `expireCheckout`, `getSession` (`getCheckoutSession`) | `docs/ctx-orders-checkout.md` |
 | Live Order Reads & History | `getOrder`, `getOrderHistory` (`listOrders`, `history`) | This doc & `docs/ctx-orders-checkout.md` |
+| Async Order Webhooks | `export const orderWebhooks = { ORDER_PAID, ORDER_PAYMENT_FAILED, CHECKOUT_EXPIRED, SUBSCRIPTION_RENEWED, SUBSCRIPTION_PAYMENT_FAILED, SUBSCRIPTION_CANCELLED, ORDER_REFUNDED, DISPUTE_CREATED }` | `docs/ctx-orders-order-events.md` |
 | Subscriptions & Portal | `getSubscription`, `cancelSubscription`, `createBillingPortal` | `docs/ctx-orders-subscriptions.md` |
 | Refunds | `refund` (`refundPayment`) | This doc |
 | POS Reader Setup | `createTerminalConnectionToken`, `registerTerminalReader`, `listTerminalReaders` | This doc |
@@ -143,4 +145,4 @@ Notes:
 - Missing connected account or `paymentsEnabled = false` rejects `checkout` with a setup error.
 - Passing a `connectedAccountId` that does not belong to this project in the active mode throws `This project has no Stripe account with that ID in TEST mode.` (or `LIVE`).
 - Cross-origin redirect URLs (`successUrl`, `cancelUrl`, `returnUrl`, `refreshUrl`) are rejected; prefer relative paths.
-- Recommended flow: `enablePayments` -> redirect owner to `onboardingUrl` -> poll `getStatus` -> `checkout` -> redirect buyer to `checkoutUrl` -> verify via `getSession` / `getOrder`.
+- Recommended flow: `enablePayments` -> redirect owner to `onboardingUrl` -> poll `getStatus` -> `checkout` -> redirect buyer to `checkoutUrl` -> fulfill via `orderWebhooks.ORDER_PAID` + return verification using `getSession` / `getOrder` (`docs/ctx-orders-order-events.md`).

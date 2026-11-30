@@ -113,16 +113,17 @@ The engine is the platform's. Your app's `sitemills.json` names the version it u
 | `combat.md` | Reusable weapon & combat kit (`createWeaponSystem` + `mountWeaponClient`): server hitscan/pellets, headshots, friendly-fire checks, magazines & reload, ADS sights/scope, hitmarkers, muzzle flash & selective tracers, and NPC bot firing. |
 | `builder.md` | Reusable grid/tycoon builder (`createGridBuilder`), automatic full-height ground supports (`buildSupports`), smooth banked 3D coaster/rail splines (`sampleTrackPath` + `advanceCoasterSpeed`), and desktop + mobile top-down camera (`mountTopDownCamera`). |
 | `tools-and-prompts.md` | A tool a player holds and clicks with (a blaster, a sword): `Tool`, `Grip`, the first-person viewmodel with aiming down sights, recoil and `Reloading`, third-person hands and tip `Attachment`s; a button to press on a part (`ProximityPrompt`). |
-| `cameras.md` | The default camera, and cameras of the game's own: over the shoulder, top-down, side-on, chasing a car, fixed horror cameras; a cutscene in step for every player; shaking it (`camera.Shake`). |
+| `cameras.md` | The default camera, and cameras of the game's own: over the shoulder, top-down, side-on, chasing a car, fixed horror cameras; a cutscene in step for every player; shaking it (`camera.Shake`); what a camera script reads as the page draws (smooth on 120 and 144 Hz screens). |
 | `vehicles.md` | A car: a body, a VehicleSeat and VehicleWheels, suspension, gears and a handbrake; driven on the driver's own screen; tuning from arcade to sim; AI drivers; contraptions on motors. |
 | `npcs.md` | NPCs that walk and find paths; many at once (an army, a crowd); collision groups, so things pass through each other. A guard that sees, hears, chases and searches (game code to adapt); ground that costs more, doors and ladders for paths. |
-| `strategy.md` | A game with no avatar: a camera over the map, picking and highlighting units, orders (strategy, tower defense). |
+| `strategy.md` | A game with no avatar: a camera over the map, picking and highlighting units, orders (strategy, tower defense); a map you look down on (relief terrain, a globe). |
 | `world.md` | Terrain (`FillHeightmap`, `HeightAt`) and its materials (`MaterialVariant.OrmMap`); 3D models from the game asset library (`MeshPart`); characters drawn as animated models (`modelCharacter`); dressing a level. |
 | `editables.md` | Shapes and pictures made in code (`Shapes.sweep`, `Shapes.extrude`, `Shapes.lathe`, `EditableMesh`, `EditableImage`): rounded crates, columns, walls with windows, roads and tracks; a ramp or rock that fits the place, a flag, a sign, a texture. Turning one thing into another, for every player (`Morph.into`: a bee into a car, a crate into a chest). |
 | `animation.md` | How characters move their bodies: a sword swing or a wave from a script (`LoadAnimation`; tracks that fade in, fade out and blend: `Play(fadeTime, weight, speed)`, `Stop(fadeTime)`, `AdjustWeight`), emotes, steps that keep pace with the ground, `Crouching` and `AimPitch`, turning a joint (`SetBonePose`: an arm that aims); creatures and plants moved on the GPU (`MeshPart.Motion`). |
 | `effects.md` | Lighting moods (golden hour, night); fire, smoke, sparkles, fireworks, waterfalls, muzzle flashes and tracers; particles (flipbooks, 3D particles with `ParticleEmitter`'s `MeshId`, `VelocityParallel` sparks), explosions and lights; the sky and air (`Atmosphere`); dissolves and glows on a part's surface (`BasePart.Vfx`, `VfxDissolve`, the built-in `vfx:*` masks); beams (`Beam.Jitter` for lightning), trails, signs and tiles on parts; the picture's colour, blur, focus and sun rays. |
-| `movers.md` | Pushing a character or a part: knockback, a dash, flying, a hovering platform (`BodyVelocity`, `LinearVelocity`, `AlignPosition` and the rest); thick raycasts (`Spherecast`, `Blockcast`). |
+| `movers.md` | Pushing a character or a part: knockback, a dash, flying, a hovering platform (`BodyVelocity`, `LinearVelocity`, `AlignPosition` and the rest); players and what the server simulates pushing each other (`SetNetworkOwner`); moving a part by its CFrame: a teleport (`PivotTo`, a reset) or a tween or loop that steers it; thick raycasts (`Spherecast`, `Blockcast`). |
 | `gui.md` | GUIs that fit any screen (`ScreenGui`: aspect ratio, size limits, automatic size), gradients, rich text, notifications, hiding the player list or hotbar; a GUI over or on a part (`BillboardGui`, `SurfaceGui`: a name tag, a sign, a scoreboard, a shop's screen). |
+| `sounds.md` | Sounds in 3D; the game's own audio files as `SoundId` (uploaded media: URLs, formats, limits); the default character sounds (footsteps by floor, jump, land, fall, climb, die: turning them off, a floor's own footsteps) and the shell's click and notification sounds. |
 | `chat.md` | Doing something with chat (it's there without code): channels, commands, announcements, who hears what, words over an NPC (bubbles). |
 <!-- /engine-docs:table -->
 
@@ -214,18 +215,19 @@ On the engine, a library file's `url` goes straight into the instance that shows
 |---|---|---|
 | `MODEL` | A `MeshPart` with `MeshId = url`. The model is fitted inside the part's `Size`, keeping its proportions, and collides as that box. | `docs/world.md` |
 | Animated `MODEL` (it lists `animations`) | `modelCharacter(name, url, { idle, walk, run, jump, die })` with the model's own clip names: an NPC, or every player's look as `StarterCharacter`. | `docs/world.md`, `docs/animation.md` |
-| `SOUND` | A `Sound` in a part (heard from there) or in Workspace (heard everywhere): `sound.SoundId = url`, then `sound.Play()`. | ENGINE.md, "Sounds, teams, name tags" |
+| `SOUND` | A `Sound` in a part (heard from there) or in Workspace (heard everywhere): `sound.SoundId = url`, then `sound.Play()`. | ENGINE.md, "Sounds, teams, name tags"; `docs/sounds.md` |
 | `IMAGE` | A `Decal` or `Texture` on a part's face (`Texture = url`), or a GUI's `ImageLabel` (`Image = url`). | `docs/effects.md`, `docs/gui.md` |
 
+- **Your own sounds** (a recording, your music) play the same way: `sitemills-cli upload-media <projectId> theme.mp3` prints the file's `URL` (`/api/v1/media/<id>`), and that's its `SoundId`. It takes files up to 50 MB, music included; mp3 plays in every browser. Every game already has footsteps, jump, landing and button sounds of its own (`docs/sounds.md`).
 - **Use the URLs as they are.** Library files load on SiteMills sites only: your app's address, its previews and its custom domains. Don't download and re-host them: many models load their textures from the folder next to them.
 - **Keep the art matching:** pick **one** `--style` (`low-poly`, `stylized`, `toon`, `realistic`, etc.) — defaulting to vibrant stylized/low-poly for fast loading and 60 FPS on phones unless photorealism is requested — and use `--sheet <file>` + `similar <assetId>` or `--pack <pack>` so every piece shares one cohesive look.
 - **Kits** are hand-picked sets for a genre (`sitemills-cli game-assets kits` lists them, and `sitemills-cli game-assets kit medieval-castle --write server/game/assets.ts` writes one into your game). Engine kits (`medieval-castle`, `fantasy-characters`, `sci-fi`, `track-racing`, `city`, `nature`, `tower-defense`) include `size` (`new Vector3(...asset.size)` for snug grid-aligned `MeshPart`s), character `clips` ready for `modelCharacter(name, asset.url, asset.clips)`, and combat/prop `actions` for `humanoid.LoadAnimation`.
 - **Limits:** every `game-assets` request counts toward your account's Developer API limit (currently 60 a minute), and searches have their own daily allowance (currently 500 a day). When you hit one, the CLI says how long to wait.
 - **License:** everything in the library is CC0 1.0: free to use in any project, no attribution required.
 
-### Generating custom materials and 3D models on demand
+### Generating custom materials, 3D models and music on demand
 
-When the library doesn't have the exact surface texture or 3D model your game needs, generate one directly into your project:
+When the library doesn't have the exact surface texture, 3D model or soundtrack your game needs, generate one directly into your project:
 
 ```bash
 # Seamless PBR material set (color, normal, ORM, roughness, metalness maps)
@@ -240,6 +242,10 @@ sitemills-cli game-assets generate-model "stylized treasure chest" \
 sitemills-cli game-assets generate-model "low-poly medieval knight" \
   --project <projectId> --style low-poly --height 1.75 --rig
 
+# Game music: a 30-second loop (default) or a full track (--length track, about --seconds long: 30 to 180)
+sitemills-cli game-assets generate-music "calm lo-fi village theme, soft piano, 80 BPM, steady energy, no fade-out" \
+  --project <projectId> --name village-theme
+
 # Remix/kitbash CC0 or project .glb models, build parametric 3D, or bake animations in headless Blender ($0 credits)
 sitemills-cli game-assets blender-model remix_car.py \
   --project <projectId> \
@@ -252,7 +258,16 @@ sitemills-cli game-assets blender-model remix_car.py \
 - **Mobile-friendly poly budget:** generated 3D models are grounded, meshopt-compressed, and simplified to **10,000 triangles** by default (`generate-model`, pass `--max-triangles <1000..50000>`) or **15,000 triangles** by default (`blender-model`, pass `--max-triangles <500..50000>`).
 - **Humanoid auto-rigging (`--rig`):** pass `--rig` on `generate-model` to rig a standing humanoid character with `Idle`, `Walk`, and `Run` clips ready for `modelCharacter(name, url, clips)`. Auto-rigging can take 2–4 minutes (the CLI waits up to 5 minutes). Only use `--rig` for standing biped humanoids — omit it for vehicles, animals, weapons, buildings, or static props.
 - **Permissions, caching & quotas:** generation requires the **Owner** or **Developer** role on the target project and uses build credits. Results are saved to the project and cached by prompt and options, so repeating the same request returns the cached asset at no extra cost. Daily generation limits depend on your plan (Free: 5 materials / 3 models; Basic: 15 / 10; Advanced: 30 / 25; Ultra: 100 / 50).
-- **Machine-readable output:** pass `--json` to print the full metadata, URLs, bone count, and `clips` map.
+- **Game music (`generate-music`):** the library has sound effects, not soundtracks, so generate the music. It prints an MP3 URL under `/assets/music/...`: put it in a `Sound`'s `SoundId` (a Sound in Workspace is heard everywhere), set `Looped = true` for background music, and call `Play()` after the player has pressed something (browsers start audio only then). `--length clip` (the default) is 30 seconds and loops well behind gameplay; `--length track` is a full piece of a couple of minutes for a title screen or credits; add `--seconds <30..180>` to aim for a length (approximate: the printed length is the real one). A clip is always 30 seconds. The price is the same at any length. Music is instrumental unless you pass `--vocals` (write your own lyrics in the prompt). Describe genre, mood, tempo and instruments: prompts that name a real artist or band, ask for an artist's voice, or quote copyrighted lyrics are refused. Daily limits: Free 3, Basic 15, Advanced 30, Ultra 100 tracks.
+
+  ```ts
+  const music = new Instance("Sound", Workspace)
+  music.SoundId = "/assets/music/village-theme-1a2b3c4d/music.mp3" // the URL generate-music printed
+  music.Looped = true
+  music.Volume = 0.4
+  music.Play()
+  ```
+- **Machine-readable output:** pass `--json` to print the full metadata, URLs, bone count, `clips` map, and a track's `durationSeconds`.
 
 ---
 

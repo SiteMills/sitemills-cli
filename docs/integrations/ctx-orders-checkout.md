@@ -56,7 +56,7 @@ Turn these on one at a time, for stores that need them.
   - It needs Stripe Tax set up on the merchant's connected Stripe account: a head-office address, a default tax code, and tax registrations for the places it collects tax.
   - SiteMills can't set that up for merchants yet. Without it, checkout fails with `stripe_tax_inactive`, or charges no tax where the merchant has no registration.
   - So leave it off and include tax in prices, unless the merchant confirms Stripe Tax is set up.
-- **Abandoned-cart recovery (limited for now)**: `enableAbandonedCartRecovery: true` keeps a recovery link for 30 days after the session expires, and asks US buyers for promotional consent. Until connected-account webhook events reach SiteMills, a purchase through the link is recorded only for a card payment completed through the success page: a bank transfer through the link, or a buyer who closes the tab first, stays unrecorded. Once connected-account webhooks are enabled, Stripe's events record those too. See "Abandoned-Cart Recovery" below. Nothing emails the link for you. Only checkouts on the project's own Stripe account, not marketplace sellers' accounts.
+- **Abandoned-cart recovery**: `enableAbandonedCartRecovery: true` keeps a recovery link for 30 days after the session expires, and asks US buyers for promotional consent. Connected-account webhooks record recovered purchases (including bank transfers and buyers who close their tab without returning) on the original order; on the return path, `getSession` also records completed card recovery payments immediately. See "Abandoned-Cart Recovery" below. Nothing emails the link for you. Only checkouts on the project's own Stripe account, not marketplace sellers' accounts.
 
 ## Expiring an Open Checkout Session
 
@@ -97,21 +97,31 @@ const sameOrder = await ctx.orders.getOrder({ orderId: 'ord_abc123' });
 - `customerEmail`, `customerName`, `customerPhone`, `shippingDetails` (`{ name, phone, shippingRateId, amountShipping, address: { line1, line2, city, state, postalCode, country } }`)
 - `customFields` (`Record<string, string> | null`, e.g. `order.customFields?.giftMessage`), `marketingConsent` (`'opt_in' | 'opt_out' | null`), `recoveryUrl`, `stripeCheckoutSessionId`, `stripePaymentIntentId`, `stripeSubscriptionId`, `items[]`, `createdAt`, `updatedAt`
 
-## Fulfilling Orders (Including Bank Payments and Free Trials)
+## Fulfilling Orders (Including Bank Payments, Abandoned-Cart Recovery & `orderWebhooks`)
 
-Fulfil only when the order is paid, and make fulfilment safe to run twice (the buyer can reload the success page). When creating the checkout, save the site's own record first, for example `{ checkoutSessionId: checkout.checkoutSessionId, orderId: checkout.orderId, status: 'PENDING', createdAt, ... }` in `ctx.db`. Find that record by `orderId`, not by session id: a purchase made through an abandoned-cart recovery link has a new `checkoutSessionId` but the same `orderId`.
+Fulfil only when the order is paid, and make fulfilment safe to run twice (both the buyer's return to the success page and SiteMills' asynchronous `ORDER_PAID` webhook can run cleanly). When creating the checkout, save the site's own record first, for example `{ checkoutSessionId: checkout.checkoutSessionId, orderId: checkout.orderId, status: 'PENDING', createdAt, ... }` in `ctx.db`. Find that record by `orderId`, not by session id: a purchase made through an abandoned-cart recovery link has a new `checkoutSessionId` but the same `orderId`.
+
+Always read authoritative payment status (`paid`, not incomplete `processing` or `pending`) via `ctx.orders.getOrder(orderId)` and share one idempotent `fulfilOnce(ctx, orderId)` helper between your success-page return handler (`verifyCheckout`) and `export const orderWebhooks = { ORDER_PAID: ... }` (see `docs/ctx-orders-order-events.md` for full `orderWebhooks` and inventory-hold recipes):
 
 ```typescript
 // Does the fulfilment work once per order, however many times it's called.
-async function fulfilOnce(ctx, orderId, amountTotal) {
+async function fulfilOnce(ctx, orderId) {
+    if (!orderId) {
+        return { fulfilled: false, reason: 'missing_order_id' };
+    }
+    const order = await ctx.orders.getOrder(orderId);
+    if (!order || order.status !== 'paid') {
+        return { fulfilled: false, reason: order?.status || 'pending' };
+    }
     const result = await ctx.db.collection('orders').updateOne(
         // RECOVERY_SENT: see "Abandoned-Cart Recovery" below.
         { orderId, status: { $in: ['PENDING', 'RECOVERY_SENT'] } },
-        { $set: { status: 'PAID', amountTotal, paidAt: new Date().toISOString() } }
+        { $set: { status: 'PAID', amountTotal: order.amountTotal, paidAt: new Date().toISOString() } }
     );
     if (result.matchedCount === 1) {
         // send the receipt, grant access, reduce stock...
     }
+    return { fulfilled: true, alreadyProcessed: result.matchedCount !== 1, orderId };
 }
 
 export async function finalizeOrder(ctx, { sessionId }) {
@@ -124,20 +134,19 @@ export async function finalizeOrder(ctx, { sessionId }) {
         return { fulfilled: false, reason: session.paymentStatus || 'pending' };
     }
 
-    await fulfilOnce(ctx, session.orderId, session.amountTotal);
-    return { fulfilled: true, orderId: session.orderId };
+    return await fulfilOnce(ctx, session.orderId);
 }
+
+export const routes = { finalizeOrder };
 ```
 
-Bank payments such as US ACH settle days later: right after checkout `sessionStatus` is `'complete'` while `paymentStatus` stays `'unpaid'` and `orderStatus` stays `'pending'`. Don't fulfil until a later `getSession` or `getOrder` reports `'paid'` (a scheduled job that reads pending orders works). Once connected-account webhooks are enabled, the order also becomes `'paid'` on its own when the payment settles, without anything reading it.
+Bank payments such as US ACH settle asynchronously (3-5 business days): right after checkout `sessionStatus` is `'complete'` while `paymentStatus` stays `'unpaid'`/`'processing'` and `orderStatus` stays `'pending'`. Never treat unsettled payments as paid: connected-account webhooks mark the order `'paid'` automatically when settlement finishes and deliver `ORDER_PAID` (plus `ORDER_PAYMENT_FAILED` and `CHECKOUT_EXPIRED` in `orderWebhooks`; a read via `getSession`/`getOrder` after settlement also reflects `'paid'`).
 
 ## Abandoned-Cart Recovery
 
 With `enableAbandonedCartRecovery: true`, Stripe keeps a recovery link for 30 days after a checkout expires. Once the session has expired, `getOrder` reports `status: 'expired'` with `recoveryUrl`.
 
-**Limited for now.** Until connected-account webhook events reach SiteMills, a purchase made through a recovery link is recorded only for a card payment completed through the success page. A bank transfer through the link, or a buyer who pays and closes the tab before the success page, leaves the original order `'expired'` although the merchant was paid, so the site can't fulfil it. Don't add recovery emails unless the merchant asks for them and accepts this. Once connected-account webhooks are enabled, those purchases are recorded on the original order when Stripe reports them, and the job below then finds them `'paid'`.
-
-Nothing emails the link. If the merchant wants recovery emails, send them yourself, and only to buyers who opted in (`marketingConsent === 'opt_in'`). For example, a daily job (see `docs/ctx-jobs.md`) can go through the site's own pending checkout records:
+Nothing emails the link. If the merchant wants recovery emails, send them yourself, and only to buyers who opted in (`marketingConsent === 'opt_in'`). Connected-account webhooks record recovered purchases (including bank transfers and buyers who close the tab before returning) on the original order; on the return path, `getSession` also records card recovery purchases immediately. For example, a daily job (see `docs/ctx-jobs.md`) can go through the site's own pending checkout records:
 
 ```typescript
 export const jobs = {
@@ -147,8 +156,8 @@ export const jobs = {
         for (const record of records) {
             const order = await ctx.orders.getOrder(record.orderId);
             if (order.status === 'paid') {
-                // Paid after all, but the buyer never came back to the success page.
-                await fulfilOnce(ctx, order.orderId, order.amountTotal);
+                // Paid after all, even if the buyer never came back to the success page.
+                await fulfilOnce(ctx, order.orderId);
                 continue;
             }
             if (order.status !== 'expired') {
@@ -178,4 +187,4 @@ export const jobs = {
 };
 ```
 
-The recovery link opens a new checkout with its own session id, and it returns to the same `successUrl`. On the success page, `getSession` with that new `session_id` finds the original order and records the payment there, so `orderId` and `orderStatus: 'paid'` work as for any other checkout; `checkoutSessionId` is the new session's id, which is why `fulfilOnce` looks the record up by `orderId`. For now only the success page records it, and only for a card payment: a bank transfer through the link settles days later, and nothing reads its session again, so until connected-account webhook events reach SiteMills, `getOrder` keeps reporting that order, like one whose buyer closed the tab, as `'expired'`. Once connected-account webhooks are enabled, Stripe's events record both cases on the original order. This works for checkouts on the project's own Stripe account; a recovery of a marketplace seller's checkout isn't linked back yet.
+The recovery link opens a new checkout with its own session id and returns to the same `successUrl`. Both `getSession` on the success page and Stripe's connected-account webhooks find the original order and record the recovered payment there (firing `ORDER_PAID` on webhook completion), with `checkoutSessionId` updated to the new session's id — which is why `fulfilOnce` looks the record up by `orderId`. This works for checkouts on the project's own Stripe account; a recovery of a marketplace seller's checkout isn't linked back yet.
