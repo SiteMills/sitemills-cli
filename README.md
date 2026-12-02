@@ -438,6 +438,10 @@ Manage background and scheduled jobs defined in `contracts/jobs.json` and implem
   ```bash
   sitemills-cli address <projectId>
   ```
+- **revoke-preview-links**: Revoke every preview link issued so far for a project (takes effect within 30 seconds) and sign out test personas created on those previews. New links printed by `push` or `deploy` work immediately. Needs the owner or developer role.
+  ```bash
+  sitemills-cli revoke-preview-links <projectId> [--json]
+  ```
 - **set-description**: Update the public display description of the project.
   ```bash
   sitemills-cli set-description <projectId> <description>
