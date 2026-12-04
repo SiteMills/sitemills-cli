@@ -48,7 +48,7 @@ Every request must include your SiteMills login token as a Bearer token:
 Authorization: Bearer <your_token>
 ```
 
-Run `sitemills-cli login` to sign in through the browser. The CLI saves your token under `~/.sitemills/` and sends it automatically on every command. When you call the API directly, send the same token. If a request returns `401`, the token has expired; run `sitemills-cli login` again.
+Run `sitemills-cli login` to sign in through the browser. The sign-in page is on `https://auth.sitemills.com`; API requests still go to the base URL above. The CLI saves your token in `~/.sitemills/token-https%3A%2F%2Fsitemills.com` and sends it automatically on every command. When you call the API directly, send the same token. If a request returns `401`, the token has expired; run `sitemills-cli login` again. `sitemills-cli logout` revokes the token on the server, so every copy of it stops working, and deletes the saved file.
 
 ---
 

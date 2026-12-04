@@ -101,13 +101,14 @@ SiteMills is designed from the ground up as a **multi-tenant platform** using St
 * **How it works**: The restaurant owner connects their Stripe account once in the SiteMills Builder settings.
 * **Code in `ctx.orders`**: You do **not** need to pass any `connectedAccountId`. SiteMills automatically binds all Terminal calls to the active project's connected Stripe account:
   ```typescript
-  // 1. Fetch connection token for the project's reader
+  // 1. Fetch connection token for the project's reader (alias: ctx.orders.terminalConnectionToken)
   const token = await ctx.orders.createTerminalConnectionToken();
 
-  // 2. Register reader to the current project
+  // 2. Register reader to the current project (alias: ctx.orders.registerReader; locationId tml_... is required)
   const reader = await ctx.orders.registerTerminalReader({
     registrationCode: 'simplicity-is-great',
-    label: 'Main Register'
+    label: 'Main Register',
+    locationId: 'tml_...'
   });
   ```
 
@@ -121,10 +122,11 @@ SiteMills is designed from the ground up as a **multi-tenant platform** using St
     connectedAccountId: vendor.stripeAccountId
   });
 
-  // 2. Register reader to this specific vendor
+  // 2. Register reader to this specific vendor (locationId tml_... is required)
   const reader = await ctx.orders.registerTerminalReader({
     registrationCode: 'simplicity-is-great',
     label: `${vendor.name} Counter`,
+    locationId: vendor.terminalLocationId,
     connectedAccountId: vendor.stripeAccountId
   });
   ```
@@ -204,10 +206,14 @@ export async function getTerminalConnectionToken(ctx: any) {
 
 #### 2) Register a Physical Terminal Reader
 ```typescript
-export async function registerReader(ctx: any, { registrationCode, label }: { registrationCode: string, label: string }) {
+export async function registerReader(
+  ctx: any,
+  { registrationCode, label, locationId }: { registrationCode: string; label?: string; locationId: string }
+) {
   const reader = await ctx.orders.registerTerminalReader({
     registrationCode,
-    label: label || 'Counter 1'
+    label: label || 'Counter 1',
+    locationId
   });
   return { id: reader.id, status: reader.status };
 }

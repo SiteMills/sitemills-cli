@@ -4,6 +4,7 @@ The backend runtime exposes `ctx.orders` for project-level Stripe Connect setup,
 
 Read the focused topic page that matches your task before implementing a specific workflow:
 - Checkout sessions, taxes, shipping, discounts, custom fields, expiration, and receipt fields: `docs/ctx-orders-checkout.md`
+- Promotion codes (`createPromoCode`, `listPromoCodes`, `deactivatePromoCode`): `docs/ctx-orders-promos.md`
 - Storefront order lifecycle webhooks (`export const orderWebhooks = { ... }`), race-safe single `fulfilOrder` pattern, and inventory holds: `docs/ctx-orders-order-events.md`
 - Recurring billing, free trials, cancellations, and Stripe billing portals: `docs/ctx-orders-subscriptions.md`
 - Multi-tenant marketplace / landlord payouts and sub-merchant onboarding: `docs/ctx-orders-marketplace.md`
@@ -23,11 +24,12 @@ Read the focused topic page that matches your task before implementing a specifi
 | :--- | :--- | :--- |
 | Merchant Onboarding & Status | `enablePayments`, `createAdHocOnboardingLink` (`createCustomAccountOnboardingLink`), `getStatus` (`status`) | This doc & `docs/ctx-orders-marketplace.md` |
 | Hosted Checkout & Session Read | `checkout` (`createCheckoutSession`), `expireCheckout`, `getSession` (`getCheckoutSession`) | `docs/ctx-orders-checkout.md` |
+| Promotion Codes | `createPromoCode`, `listPromoCodes`, `deactivatePromoCode` | `docs/ctx-orders-promos.md` |
 | Live Order Reads & History | `getOrder`, `getOrderHistory` (`listOrders`, `history`) | This doc & `docs/ctx-orders-checkout.md` |
 | Async Order Webhooks | `export const orderWebhooks = { ORDER_PAID, ORDER_PAYMENT_FAILED, CHECKOUT_EXPIRED, SUBSCRIPTION_RENEWED, SUBSCRIPTION_PAYMENT_FAILED, SUBSCRIPTION_CANCELLED, ORDER_REFUNDED, DISPUTE_CREATED }` | `docs/ctx-orders-order-events.md` |
 | Subscriptions & Portal | `getSubscription`, `cancelSubscription`, `createBillingPortal` | `docs/ctx-orders-subscriptions.md` |
 | Refunds | `refund` (`refundPayment`) | This doc |
-| POS Reader Setup | `createTerminalConnectionToken`, `registerTerminalReader`, `listTerminalReaders` | This doc |
+| POS Reader Setup | `createTerminalConnectionToken` (`terminalConnectionToken`), `registerTerminalReader` (`registerReader`), `listTerminalReaders` (`listReaders`) | This doc |
 
 ## Core Methods
 
@@ -121,9 +123,9 @@ Notes:
 
 ### 7) Hardware POS Reader Setup
 
-- `ctx.orders.createTerminalConnectionToken({ connectedAccountId?, locationId? })` -> returns `{ secret }` for frontend `@stripe/terminal-js`.
-- `ctx.orders.registerTerminalReader({ registrationCode, label, locationId?, connectedAccountId? })` -> returns `{ id, deviceType, serialNumber, status }`.
-- `ctx.orders.listTerminalReaders({ connectedAccountId?, locationId? })` -> returns registered readers for the project/account.
+- `ctx.orders.createTerminalConnectionToken({ connectedAccountId?, locationId? })` (alias: `ctx.orders.terminalConnectionToken`) -> returns `{ secret }` for frontend `@stripe/terminal-js`.
+- `ctx.orders.registerTerminalReader({ registrationCode, label, locationId, connectedAccountId? })` (alias: `ctx.orders.registerReader`) -> returns `{ id, deviceType, serialNumber, status }`. Stripe Terminal requires a `tml_...` `locationId` for smart reader registration.
+- `ctx.orders.listTerminalReaders({ connectedAccountId?, locationId? })` (alias: `ctx.orders.listReaders`) -> returns registered readers for the project/account.
 
 #### Web App (Browser POS) Hardware Rules
 

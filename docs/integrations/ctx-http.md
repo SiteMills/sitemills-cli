@@ -41,13 +41,25 @@ All methods return:
   url: string,
   redirected: boolean,
   headers: Record<string, string>,
-  body: any
+  body: any,
+  bodyEncoding?: 'base64' // set when the request asked for responseType: 'base64'
 }
 ```
 
 Notes:
 - If response `content-type` is JSON, `body` is parsed JSON.
 - Otherwise, `body` is returned as text.
+- With `responseType: 'base64'`, `body` is the response's bytes as a base64 string, for binary files (an image, a model file). At most 16 MiB; a larger response is an error. Send a `Range` header (`'bytes=0-1023'`) to read part of a file: the response is `206` with just those bytes.
+
+### A binary file, or part of one
+
+```typescript
+const head = await ctx.httpClient.get('https://example.com/files/model.glb', {
+  headers: { Range: 'bytes=0-19' },
+  responseType: 'base64'
+});
+// head.status === 206, head.bodyEncoding === 'base64', head.body is the first 20 bytes as base64
+```
 
 ## Additional Examples
 

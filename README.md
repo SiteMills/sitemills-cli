@@ -74,20 +74,29 @@ SiteMills CLI uses OAuth 2.0 with local loopback callback verification for secur
 sitemills-cli login
 ```
 
-1. **Automatic Browser Launch**: The CLI starts a local loopback server and attempts to open your default browser directly to the SiteMills authorization page.
+1. **Automatic Browser Launch**: The CLI starts a local loopback server and attempts to open your default browser directly to the SiteMills sign-in page on `https://auth.sitemills.com`.
 2. **Headless / Remote / SSH Environments**:
    - If running inside a container, remote server, SSH session, or IDE terminal without a graphical desktop, the CLI will output a clickable login URL:
      ```text
      Opening browser to log in:
-       https://sitemills.com/oauth/login?returnUrl=http://localhost:54377/callback
+       https://auth.sitemills.com/oauth/login?returnUrl=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback%3Fstate%3Dd21596d99b88dab2f6094c48352ca1cc676f8bcb208c6499261bf0b9b47887de
      ```
-   - Copy and paste the link into any browser where you are logged into SiteMills.
-   - The CLI callback server automatically captures the authentication token and saves it securely to `~/.sitemills/token` with `0600` permissions.
+   - Open the link in a browser on the computer running the CLI and sign in. The sign-in page sends your token back to `http://127.0.0.1:<port>/callback?state=<state>`, so from a remote machine forward that port first (for example `ssh -L 54321:127.0.0.1:54321 you@remote-host`).
+   - The `state` is a new random value for every login. While it waits, the CLI accepts a token only from a callback that carries it and ignores any other, so a web page or another computer can't sign the CLI in to a different account. It doesn't protect against other users of the same computer, who can see the link while your browser opens it. The CLI doesn't take a pasted token: finish signing in on the page it opened, or at the link it printed.
+   - The CLI callback server automatically captures the authentication token and saves it to `~/.sitemills/token-https%3A%2F%2Fsitemills.com` with `0600` permissions.
 3. **Dynamic Port Discovery**:
    - The CLI starts by attempting port `54321` (or the custom port set via the `PORT` environment variable, e.g. `PORT=54377 sitemills-cli login`).
-   - If port `54321` is in use by another service (like PostgreSQL or Docker), the CLI automatically scans and binds to the next available free port without failing.
+   - If port `54321` is in use by another service (like PostgreSQL or Docker), the CLI tries the next ports, up to 100 of them, and listens on the first free one. It listens on `127.0.0.1` only.
 4. **Token Expiration (HTTP 401)**:
    - If any CLI command fails with `ERROR: Authentication failed. Please log in again using "sitemills-cli login".`, your session token has expired. Simply rerun `sitemills-cli login` to obtain a fresh token.
+
+### How to Log Out
+
+```bash
+sitemills-cli logout
+```
+
+Logout revokes your token on the server, so any copy of it stops working, then deletes the saved token file. If the server can't be reached or doesn't confirm, logout still deletes the file and warns that the token was **not** revoked. Revoke it yourself under **Settings > Account > CLI Sessions** on [sitemills.com](https://sitemills.com/settings).
 
 ---
 
@@ -241,7 +250,7 @@ sitemills-cli <command> [options]
   ```bash
   sitemills-cli login
   ```
-- **logout**: Clear local authentication tokens.
+- **logout**: Revoke your login token on the server and delete it from this computer.
   ```bash
   sitemills-cli logout
   ```
