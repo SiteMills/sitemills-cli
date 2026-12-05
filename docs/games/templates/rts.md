@@ -132,12 +132,17 @@ The engine isn't on this page: `sitemills.json` pins game framework 1.0, and the
 // - A click on one of your units selects it; dragging a box selects your units inside it. Each selected unit has a
 //   Highlight (made here, so only this player sees it).
 // - A right click (or a tap, on a touch screen) sends the selected units there: to a gold mine, workers gather.
+// - On a gamepad, a reticle marks the view's centre: the left stick moves the view, the right stick zooms, A picks the
+//   unit under the reticle (one more each time; on the ground, none), X sends the selection there, B lets it go, RB
+//   picks all your units, Y trains a worker and LB a soldier. (Select, then the D-pad and A, works the HUD's buttons.)
 import {
   CFrame,
   Color3,
   Enum,
   Instance,
+  UDim,
   UDim2,
+  Vector2,
   Vector3,
   type BasePart,
   type ClientScript,
@@ -156,7 +161,7 @@ const ZOOM = { start: 60, min: 25, max: 220 }
 /** Pixels the pointer moves before a press counts as a drag (a box, or panning by touch). */
 const DRAG = 8
 
-export const client: ClientScript = ({ player, Workspace, ReplicatedStorage, StarterGui, UserInputService, RunService, CollectionService }) => {
+export const client: ClientScript = ({ player, Workspace, ReplicatedStorage, StarterGui, UserInputService, ContextActionService, RunService, CollectionService }) => {
   const command = ReplicatedStorage.FindFirstChild("Command") as RemoteEvent
   const camera = Workspace.CurrentCamera
   camera.CameraType = Enum.CameraType.Scriptable
@@ -239,6 +244,50 @@ export const client: ClientScript = ({ player, Workspace, ReplicatedStorage, Sta
       focus = press.focus.add(new Vector3(-(x - press.x) * studsPerPixel, 0, -(y - press.y) * studsPerPixel * 1.3))
     } else showBox(x, y)
   })
+  // A gamepad: what's under the reticle at the view's centre. (Bound as an action, so these buttons are the game's.)
+  const reticle = new Instance("Frame")
+  reticle.Name = "Reticle"
+  reticle.AnchorPoint = new Vector2(0.5, 0.5)
+  reticle.Position = UDim2.fromScale(0.5, 0.5)
+  reticle.Size = UDim2.fromOffset(28, 28)
+  reticle.BackgroundTransparency = 1
+  new Instance("UICorner", reticle).CornerRadius = new UDim(1, 0)
+  const ring = new Instance("UIStroke", reticle)
+  ring.Color = Color3.fromRGB(255, 255, 255)
+  ring.Thickness = 2
+  reticle.Parent = hud
+  let panStick = Vector3.zero
+  let zoomStick = 0
+  UserInputService.InputChanged.Connect((input: InputObject, processed: boolean) => {
+    if (input.KeyCode === Enum.KeyCode.Thumbstick1) panStick = processed ? Vector3.zero : input.Position
+    else if (input.KeyCode === Enum.KeyCode.Thumbstick2) zoomStick = processed ? 0 : input.Position.Y
+  })
+  const mine = () => CollectionService.GetTagged("Unit").filter(isMine) as Model[]
+  ContextActionService.BindAction(
+    "PadCommand",
+    (_name, state, input) => {
+      if (state !== Enum.UserInputState.Begin) return
+      const [x, y] = [camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2]
+      const key = input.KeyCode
+      if (key === Enum.KeyCode.ButtonA) {
+        const unit = unitAt(pick(x, y)?.Instance)
+        if (isMine(unit)) select([unit], true)
+        else select([])
+      } else if (key === Enum.KeyCode.ButtonX) order(x, y)
+      else if (key === Enum.KeyCode.ButtonB) select([])
+      else if (key === Enum.KeyCode.ButtonR1) select(mine())
+      else if (key === Enum.KeyCode.ButtonY) command.FireServer("train")
+      else if (key === Enum.KeyCode.ButtonL1) command.FireServer("trainSoldier")
+    },
+    false,
+    Enum.KeyCode.ButtonA,
+    Enum.KeyCode.ButtonX,
+    Enum.KeyCode.ButtonB,
+    Enum.KeyCode.ButtonR1,
+    Enum.KeyCode.ButtonY,
+    Enum.KeyCode.ButtonL1,
+  )
+
   UserInputService.InputEnded.Connect((input: InputObject) => {
     const type = input.UserInputType
     if (!press || (type !== Enum.UserInputType.MouseButton1 && type !== Enum.UserInputType.Touch)) return
@@ -288,6 +337,10 @@ export const client: ClientScript = ({ player, Workspace, ReplicatedStorage, Sta
     if (key(Enum.KeyCode.S, Enum.KeyCode.Down)) focus = focus.add(new Vector3(0, 0, speed))
     if (key(Enum.KeyCode.A, Enum.KeyCode.Left)) focus = focus.add(new Vector3(-speed, 0, 0))
     if (key(Enum.KeyCode.D, Enum.KeyCode.Right)) focus = focus.add(new Vector3(speed, 0, 0))
+    // A gamepad's left stick moves it too (as far as it's pushed), and its right stick zooms.
+    if (panStick.Magnitude > 0.2) focus = focus.add(new Vector3(panStick.X * speed, 0, -panStick.Y * speed))
+    if (Math.abs(zoomStick) > 0.2) zoom = Math.min(ZOOM.max, Math.max(ZOOM.min, zoom * Math.exp(-zoomStick * 1.4 * dt)))
+    reticle.Visible = UserInputService.PreferredInput === Enum.PreferredInput.Gamepad
     focus = new Vector3(Math.max(-200, Math.min(200, focus.X)), 0, Math.max(-200, Math.min(200, focus.Z)))
     placeCamera()
     // Units that are gone (or no longer mine) leave the selection.
@@ -376,12 +429,13 @@ export const shell: GameShellConfig = {
     "Right-click a Gold Mine with Workers to gather gold, train units on the left, and right-click the Raider Camp with Soldiers to win.",
   ],
   controls: [
-    { keys: "Left Click / Drag", action: "Select units" },
-    { keys: "Right Click", action: "Move, gather, or attack" },
-    { keys: "WASD / Arrows", action: "Pan camera" },
-    { keys: "Scroll Wheel", action: "Zoom camera" },
-    { keys: "Tab", action: "Scoreboard" },
-    { keys: "Esc", action: "Pause & Settings" },
+    { keys: "Left Click / Drag", action: "Select units", gamepad: "ButtonA (at the reticle) / ButtonR1: all" },
+    { keys: "Right Click", action: "Move, gather, or attack", gamepad: "ButtonX (at the reticle)" },
+    { keys: "WASD / Arrows", action: "Pan camera", gamepad: "Thumbstick1" },
+    { keys: "Scroll Wheel", action: "Zoom camera", gamepad: "Thumbstick2" },
+    { keys: "Train buttons", action: "Train a worker / soldier", gamepad: "ButtonY / ButtonL1" },
+    { keys: "Tab", action: "Scoreboard", control: "playerList" },
+    { keys: "Esc", action: "Pause & Settings", gamepad: "ButtonStart" },
   ],
 }
 

@@ -130,6 +130,9 @@ The engine isn't on this page: `sitemills.json` pins game framework 1.0, and the
 // - Desktop + mobile top-down camera (`mountTopDownCamera`: WASD/Arrows pan, scroll zoom, right-drag orbit, 1-finger touch pan).
 // - Clear top status bar (Cash, Income/min, Guests, Elevation level, live feedback toast) and clean bottom build toolbar.
 // - Live translucent build ghost snapped to the grid under mouse hover, Q to rotate 90°, [ / ] or Level +/- for elevation.
+// - On a gamepad (mountTopDownCamera: the left stick pans, the right stick zooms and orbits, A builds at the reticle):
+//   LB and RB choose what to build, Y rotates, and the D-pad's up and down raise and lower it. The ghost follows the
+//   reticle at the view's centre while a gamepad is what the player uses.
 
 import {
   BUILDER_ACTION_REMOTE,
@@ -168,7 +171,7 @@ const TOOLS: ToolEntry[] = [
 ]
 
 export const client: ClientScript = (env) => {
-  const { player, Workspace, ReplicatedStorage, UserInputService, RunService } = env
+  const { player, Workspace, ReplicatedStorage, UserInputService, ContextActionService, RunService } = env
   const actionRemote = ReplicatedStorage.FindFirstChild(BUILDER_ACTION_REMOTE) as RemoteEvent
   const statusRemote = ReplicatedStorage.FindFirstChild(BUILDER_STATUS_REMOTE) as RemoteEvent
 
@@ -356,19 +359,48 @@ export const client: ClientScript = (env) => {
     }
   })
 
+  // A gamepad's buttons for the build bar, bound as an action (so they're the game's, not the hotbar's).
+  ContextActionService.BindAction(
+    "PadBuild",
+    (_name, state, input) => {
+      if (state !== Enum.UserInputState.Begin) return
+      const key = input.KeyCode
+      if (key === Enum.KeyCode.ButtonL1 || key === Enum.KeyCode.ButtonR1) {
+        const at = TOOLS.findIndex((t) => t.id === activeTool)
+        const next = TOOLS[(at + (key === Enum.KeyCode.ButtonR1 ? 1 : -1) + TOOLS.length) % TOOLS.length]
+        activeTool = next.id
+        if (!next.elevated) level = 0
+      } else if (key === Enum.KeyCode.ButtonY) rotation = normalizeRotation(rotation + 90)
+      else if (key === Enum.KeyCode.DPadUp) level = Math.min(6, level + 1)
+      else if (key === Enum.KeyCode.DPadDown) level = Math.max(0, level - 1)
+      refreshButtons()
+    },
+    false,
+    Enum.KeyCode.ButtonL1,
+    Enum.KeyCode.ButtonR1,
+    Enum.KeyCode.ButtonY,
+    Enum.KeyCode.DPadUp,
+    Enum.KeyCode.DPadDown,
+  )
+
   RunService.RenderStepped.Connect(() => {
+    const onPad = UserInputService.PreferredInput === Enum.PreferredInput.Gamepad
     const cash = Number(player.GetAttribute("Cash") ?? 2500)
     const income = Number(Workspace.GetAttribute("ParkIncomePerMin") ?? 0)
     const guests = Number(Workspace.GetAttribute("GuestCount") ?? 0)
     const built = Number(Workspace.GetAttribute("BuiltCount") ?? 0)
     statsLabel.Text = `$${cash.toLocaleString()}  ·  +$${income}/min  ·  Guests: ${guests}  ·  Built: ${built}`
-    toast.Text = Workspace.GetServerTimeNow() < statusUntil ? statusText : `Mode: ${activeTool.toUpperCase()}  ·  Q Rotate  ·  [ / ] Height`
+    const hints = onPad ? "LB / RB Item  ·  Y Rotate  ·  D-pad Height" : "Q Rotate  ·  [ / ] Height"
+    toast.Text = Workspace.GetServerTimeNow() < statusUntil ? statusText : `Mode: ${activeTool.toUpperCase()}  ·  ${hints}`
 
-    if (activeTool === "inspect" || (mouseX === 0 && mouseY === 0)) {
+    // Where the ghost goes: under the mouse, or with a gamepad at the reticle (the view's centre).
+    const viewport = Workspace.CurrentCamera.ViewportSize
+    const [x, y] = onPad ? [viewport.X / 2, viewport.Y / 2] : [mouseX, mouseY]
+    if (activeTool === "inspect" || (x === 0 && y === 0)) {
       ghost.Transparency = 1
       return
     }
-    const hit = cam.pick(mouseX, mouseY, [ghost])
+    const hit = cam.pick(x, y, [ghost])
     if (!hit) {
       ghost.Transparency = 1
       return
@@ -447,12 +479,13 @@ export const shell: GameShellConfig = {
     "Stalls and attractions generate passive cash every 5 seconds while animated guests stroll around your park.",
   ],
   controls: [
-    { keys: "WASD / Drag", action: "Pan camera (1-finger drag on phone)" },
-    { keys: "Wheel / RMB", action: "Zoom & orbit camera" },
-    { keys: "Click / Tap", action: "Place or remove selected item" },
-    { keys: "Q", action: "Rotate piece 90°" },
-    { keys: "[ / ]", action: "Lower / raise elevation level" },
-    { keys: "Esc", action: "Pause & settings" },
+    { keys: "WASD / Drag", action: "Pan camera (1-finger drag on phone)", gamepad: "Thumbstick1" },
+    { keys: "Wheel / RMB", action: "Zoom & orbit camera", gamepad: "Thumbstick2" },
+    { keys: "Build bar", action: "Choose what to build", gamepad: "ButtonL1 / ButtonR1" },
+    { keys: "Click / Tap", action: "Place or remove selected item", gamepad: "ButtonA (at the reticle)" },
+    { keys: "Q", action: "Rotate piece 90°", gamepad: "ButtonY" },
+    { keys: "[ / ]", action: "Lower / raise elevation level", gamepad: "DPadDown / DPadUp" },
+    { keys: "Esc", action: "Pause & settings", gamepad: "ButtonStart" },
   ],
   preview: { position: [56, 46, 62], lookAt: [0, 4, -4], orbitSpeed: 0.08 },
 }

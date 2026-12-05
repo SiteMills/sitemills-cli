@@ -1,6 +1,6 @@
 # Starter game: Open world
 
-A town to walk and drive around: coins to collect (kept between visits), a car anyone can drive, a shop with a prompt that sells speed, and townsfolk walking between places.
+A town to walk and drive around: coins to collect (kept between visits), a car anyone can drive, a shop with a prompt that sells speed, townsfolk walking between places, and a lake to swim in.
 
 Template `world`, on SiteMills game framework 1.0 (release 1.0.0). [The Games Guide](../../GAMES_GUIDE.md) says how to make it your game.
 
@@ -144,7 +144,8 @@ export const client: ClientScript = ({ player, RunService }) => {
 ```ts
 // Open world: a sunlit town to walk and drive around. Coins to collect (kept between visits in a DataStore), a sports
 // car anyone can drive (a car of the engine's own: a VehicleSeat and four VehicleWheels), a market stall with a
-// ProximityPrompt that sells speed, and townsfolk walking between places along paths (PathfindingService).
+// ProximityPrompt that sells speed, townsfolk walking between places along paths (PathfindingService), and a lake of
+// terrain water to swim in, with a sandy beach (swimming is the Humanoid's own: nothing here makes it).
 import {
   CFrame,
   Color3,
@@ -191,15 +192,16 @@ export const shell: GameShellConfig = {
   howToPlay: [
     "Walk with WASD or the thumbstick to collect gold coins saved across visits.",
     "Visit the red market stall with 10 coins for a speed boost, or hop into the sports car's driver seat to cruise the avenues.",
+    "Swim in the lake past the houses: walk in from the beach, hold Space (A) to swim up, and jump at the edge to climb out.",
   ],
   controls: [
-    { keys: "WASD", action: "Walk / Drive" },
-    { keys: "Space", action: "Jump / Exit car" },
-    { keys: "Drag Mouse", action: "Orbit camera" },
-    { keys: "E", action: "Interact at market stall" },
-    { keys: "M", action: "Expand town map" },
-    { keys: "Enter or /", action: "Chat" },
-    { keys: "Esc", action: "Pause & Settings" },
+    { keys: "WASD", action: "Walk / Drive", gamepad: "Thumbstick1 (ButtonR2 / ButtonL2 drive)" },
+    { keys: "Space", action: "Jump / Exit car / Swim up", gamepad: "ButtonA", control: "jump" },
+    { keys: "Drag Mouse", action: "Orbit camera", gamepad: "Thumbstick2" },
+    { keys: "E", action: "Interact at market stall", gamepad: "ButtonX", control: "interact" },
+    { keys: "M", action: "Expand town map", control: "map" },
+    { keys: "Enter or /", action: "Chat", control: "chat" },
+    { keys: "Esc", action: "Pause & Settings", gamepad: "ButtonStart" },
   ],
   minimap: { range: 160, players: "all" },
 }
@@ -256,8 +258,19 @@ export const place: EnginePlace = ({
     return m
   }
 
-  // Lawn, crossing asphalt avenues, cobblestone central square, fountain, houses, trees, and street lamps.
-  part("Grass", new Vector3(400, 2, 400), new Vector3(0, -1, 0), Color3.fromRGB(98, 152, 74), Enum.Material.Grass)
+  // Lawn (round the lake's hole), crossing asphalt avenues, cobblestone central square, fountain, houses, trees, and street lamps.
+  const grass = Color3.fromRGB(98, 152, 74)
+  part("Grass", new Vector3(300, 2, 400), new Vector3(-50, -1, 0), grass, Enum.Material.Grass)
+  part("Grass", new Vector3(36, 2, 400), new Vector3(182, -1, 0), grass, Enum.Material.Grass)
+  part("Grass", new Vector3(64, 2, 300), new Vector3(132, -1, -50), grass, Enum.Material.Grass)
+  part("Grass", new Vector3(64, 2, 36), new Vector3(132, -1, 182), grass, Enum.Material.Grass)
+  // The lake: terrain sand from x and z 96 to 168, 16 studs deep, flooded with water from 100 to 164 up to a stud under
+  // the lawn, and a sand beach (a wedge) from the lawn down to its bed on the west side.
+  Workspace.Terrain.FillBlock(new CFrame(132, -9, 132), new Vector3(72, 14, 72), Enum.Material.Sand)
+  Workspace.Terrain.FillBlock(new CFrame(132, -6.5, 132), new Vector3(64, 11, 64), Enum.Material.Water)
+  const beach = part("Beach", new Vector3(64, 12, 24), new Vector3(112, -6, 132), Color3.fromRGB(214, 196, 150), Enum.Material.Sand)
+  beach.Shape = Enum.PartType.Wedge
+  beach.CFrame = new CFrame(112, -6, 132).mul(CFrame.Angles(0, -Math.PI / 2, 0))
   part("RoadNS", new Vector3(24, 0.2, 400), new Vector3(0, 0.1, 0), Color3.fromRGB(64, 66, 72), Enum.Material.Asphalt)
   part("RoadEW", new Vector3(400, 0.2, 24), new Vector3(0, 0.12, 0), Color3.fromRGB(64, 66, 72), Enum.Material.Asphalt)
   part("Square", new Vector3(32, 0.22, 32), new Vector3(0, 0.14, 0), Color3.fromRGB(178, 170, 158), Enum.Material.Cobblestone)
@@ -466,7 +479,7 @@ export const place: EnginePlace = ({
 // The game's own tests: they run on every build. testGame plays the place on a test server, and each player who joins
 // is a client running the game's client script, as their page does. Time passes with `await t.wait(seconds)`.
 import { describe, expect, test } from "../../api/test-framework.js"
-import { CFrame, Vector3, testGame, type BasePart, type Humanoid, type IntValue, type Model, type ProximityPrompt, type TextLabel } from "../framework/index"
+import { CFrame, Enum, Vector3, testGame, type BasePart, type Humanoid, type IntValue, type Model, type ProximityPrompt, type TextLabel } from "../framework/index"
 import { client } from "./client"
 import { place } from "./place"
 
@@ -493,6 +506,28 @@ describe("the town", () => {
     await t.wait(0.5)
     expect((character.FindFirstChildOfClass("Humanoid") as Humanoid).WalkSpeed).toBe(26)
     expect(coins.Value).toBe(0)
+  })
+
+  test("the lake: a player in it swims with their head out, and jumps out onto the lawn at its edge", async () => {
+    const t = await testGame(place, { client })
+    const ana = t.join("Ana")
+    await t.wait(1)
+    const character = ana.serverPlayer.Character as Model
+    const humanoid = character.FindFirstChildOfClass("Humanoid") as Humanoid
+    const root = character.FindFirstChild("HumanoidRootPart") as BasePart
+    // Put in near the east edge (the lawn starts at x 164), just over the water.
+    character.PivotTo(new CFrame(156, 0, 132))
+    await t.wait(2)
+    expect(humanoid.GetState()).toBe(Enum.HumanoidStateType.Swimming)
+    expect(root.Position.Y).toBeGreaterThan(-3)
+    ana.input(new Vector3(1, 0, 0))
+    await t.wait(0.4)
+    ana.input(new Vector3(1, 0, 0), true)
+    await t.wait(1)
+    ana.input(Vector3.zero)
+    await t.wait(0.5)
+    expect(root.Position.X).toBeGreaterThan(165)
+    expect(humanoid.GetState()).toBe(Enum.HumanoidStateType.Running)
   })
 
   test("a player's coins are kept for their next visit", async () => {

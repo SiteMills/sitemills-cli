@@ -128,7 +128,7 @@ The engine isn't on this page: `sitemills.json` pins game framework 1.0, and the
 ```ts
 // The game's client script: the handbrake, the camera behind this player's kart, and the HUD.
 // - The kart drives itself from its seat (a car of the engine's own): nothing here moves it. Shift is its handbrake
-//   (the back swings round: a drift).
+//   (the back swings round: a drift); on a gamepad X (RT and LT are the throttle and brake, the left stick steers).
 import { CFrame, Enum, Vector3, VehicleSeat, type BasePart, type ClientScript, type Model, type RemoteEvent, type TextButton, type TextLabel } from "../framework/index"
 import { LAPS } from "./place"
 
@@ -138,22 +138,23 @@ export const client: ClientScript = ({ player, Workspace, ReplicatedStorage, Run
   const myKart = () => CollectionService.GetTagged("Kart").find((k) => k.GetAttribute("Owner") === player.UserId) as Model | undefined
   const mySeat = () => myKart()?.FindFirstChildOfClass("VehicleSeat") as VehicleSeat | undefined
 
-  // The handbrake: Shift, while held.
+  // The handbrake: Shift (or a gamepad's X), while held.
   const handbrake = (on: boolean) => {
     const seat = player.Character?.FindFirstChildOfClass("Humanoid")?.SeatPart
     if (seat instanceof VehicleSeat) seat.Handbrake = on
   }
+  const isHandbrake = (key: typeof Enum.KeyCode.LeftShift) => key === Enum.KeyCode.LeftShift || key === Enum.KeyCode.ButtonX
   UserInputService.InputBegan.Connect((input, processed) => {
-    if (!processed && input.KeyCode === Enum.KeyCode.LeftShift) handbrake(true)
+    if (!processed && isHandbrake(input.KeyCode)) handbrake(true)
   })
   UserInputService.InputEnded.Connect((input) => {
-    if (input.KeyCode === Enum.KeyCode.LeftShift) handbrake(false)
+    if (isHandbrake(input.KeyCode)) handbrake(false)
   })
 
-  // "Back on track": the button, or R.
+  // "Back on track": the button, R, or a gamepad's Y.
   const ask = () => reset.FireServer()
   UserInputService.InputBegan.Connect((input, processed) => {
-    if (!processed && input.KeyCode === Enum.KeyCode.R) ask()
+    if (!processed && (input.KeyCode === Enum.KeyCode.R || input.KeyCode === Enum.KeyCode.ButtonY)) ask()
   })
   let wired: TextButton | undefined
 
@@ -295,13 +296,13 @@ export const shell: GameShellConfig = {
     "Cross all four track sectors in order for each lap to count — tap Back on track if you spin off line.",
   ],
   controls: [
-    { keys: "W / S", action: "Throttle / Brake & Reverse" },
-    { keys: "A / D", action: "Steer" },
-    { keys: "Shift", action: "Handbrake drift" },
-    { keys: "R", action: "Back on track" },
-    { keys: "M", action: "Expand circuit map" },
-    { keys: "Tab", action: "Race standings" },
-    { keys: "Esc", action: "Pause & Settings" },
+    { keys: "W / S", action: "Throttle / Brake & Reverse", gamepad: "ButtonR2 / ButtonL2" },
+    { keys: "A / D", action: "Steer", gamepad: "Thumbstick1" },
+    { keys: "Shift", action: "Handbrake drift", gamepad: "ButtonX" },
+    { keys: "R", action: "Back on track", gamepad: "ButtonY" },
+    { keys: "M", action: "Expand circuit map", control: "map" },
+    { keys: "Tab", action: "Race standings", control: "playerList" },
+    { keys: "Esc", action: "Pause & Settings", gamepad: "ButtonStart" },
   ],
   minimap: { range: 200, players: "all" },
 }

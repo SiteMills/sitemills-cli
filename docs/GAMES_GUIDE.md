@@ -109,22 +109,24 @@ The engine is the platform's. Your app's `sitemills.json` names the version it u
 <!-- engine-docs:table -->
 | Page | Read it for |
 |---|---|
-| `rounds-and-shell.md` | **Every game.** Title screen, the built-in loading screen, Pause Menu (`Esc`), mouse/display/custom settings (`shell.settings`), custom actions (`shell.actions`), declarative keybinds (`shell.controls`), optional tactical minimap (`shell.minimap`), server browser and private room codes (`export const shell`); server match loop (`createRoundLoop`: Lobby, Countdown, Match, Results, interactive spectator bar); moving parties between rooms (`TeleportService`); idle players (`Player.Idled`, the 20-minute disconnect, `idleTimeoutMinutes`). |
+| `rounds-and-shell.md` | **Every game.** Title screen, the built-in loading screen, the pause menu (`Esc`, a gamepad's Start) and its pages (Game, Settings, Controls with rebinding, Help, and the game's own: `shell.pages`), mouse/display/custom settings (`shell.settings`, in `section`s), custom actions (`shell.actions`), the controls list linked to actions (`shell.controls`), optional tactical minimap (`shell.minimap`), server browser and private room codes (`export const shell`); server match loop (`createRoundLoop`: Lobby, Countdown, Match, Results, interactive spectator bar); moving parties between rooms (`TeleportService`); idle players (`Player.Idled`, the 20-minute disconnect, `idleTimeoutMinutes`). |
 | `combat.md` | Reusable weapon & combat kit (`createWeaponSystem` + `mountWeaponClient`): server hitscan/pellets, headshots, friendly-fire checks, magazines & reload, ADS sights/scope, hitmarkers, muzzle flash & selective tracers, and NPC bot firing. |
-| `builder.md` | Reusable grid/tycoon builder (`createGridBuilder`), automatic full-height ground supports (`buildSupports`), smooth banked 3D coaster/rail splines (`sampleTrackPath` + `advanceCoasterSpeed`), and desktop + mobile top-down camera (`mountTopDownCamera`). |
-| `tools-and-prompts.md` | A tool a player holds and clicks with (a blaster, a sword): `Tool`, `Grip`, the first-person viewmodel with aiming down sights, recoil and `Reloading`, third-person hands and tip `Attachment`s; a button to press on a part (`ProximityPrompt`). |
+| `builder.md` | Reusable grid/tycoon builder (`createGridBuilder`), automatic full-height ground supports (`buildSupports`), smooth banked 3D coaster/rail splines (`sampleTrackPath` + `advanceCoasterSpeed`), and desktop, mobile and gamepad top-down camera (`mountTopDownCamera`). |
+| `tools-and-prompts.md` | A tool a player holds and clicks with (a blaster, a sword): `Tool`, `Grip`, what the holder's client does as it's equipped (`Equipped` with the mouse, `Unequipped`), the first-person viewmodel with aiming down sights, recoil and `Reloading`, third-person hands and tip `Attachment`s; a button to press on a part (`ProximityPrompt`). |
+| `input.md` | The default controls on keyboard, touch and gamepad; keys and gamepad buttons for a game's actions (`ContextActionService`), which players can rebind; a gamepad's sticks and triggers (`Thumbstick1`, `ButtonR2`), which input the player uses (`PreferredInput`) and its buttons' pictures for hints (`GetImageForKeyCode`); GUIs driven by a gamepad (`GuiService.SelectedObject`); vibration (`HapticService`). |
 | `cameras.md` | The default camera, and cameras of the game's own: over the shoulder, top-down, side-on, chasing a car, fixed horror cameras; a cutscene in step for every player; shaking it (`camera.Shake`); what a camera script reads as the page draws (smooth on 120 and 144 Hz screens). |
 | `vehicles.md` | A car: a body, a VehicleSeat and VehicleWheels, suspension, gears and a handbrake; driven on the driver's own screen; tuning from arcade to sim; AI drivers; contraptions on motors. |
 | `npcs.md` | NPCs that walk and find paths; many at once (an army, a crowd); collision groups, so things pass through each other. A guard that sees, hears, chases and searches (game code to adapt); ground that costs more, doors and ladders for paths. |
 | `strategy.md` | A game with no avatar: a camera over the map, picking and highlighting units, orders (strategy, tower defense); a map you look down on (relief terrain, a globe). |
-| `world.md` | Terrain (`FillHeightmap`, `HeightAt`) and its materials (`MaterialVariant.OrmMap`); 3D models from the game asset library (`MeshPart`); characters drawn as animated models (`modelCharacter`); dressing a level. |
+| `world.md` | Terrain (`FillHeightmap`, `HeightAt`, `FillWedge`) and its voxels (`ReadVoxels`/`WriteVoxels`, `Region3`: procedural ground from noise, digging, saving a region in a data store) and its materials (`MaterialVariant.OrmMap`); its water: swimming (`Swimming`, `SetStateEnabled`) and parts that float or sink; 3D models from the game asset library (`MeshPart`) and collision shaped like them (`CollisionFidelity`: an archway to walk through, a building to walk into, a table to crawl under); Roblox's older `SpecialMesh`; characters drawn as animated models (`modelCharacter`); dressing a level. |
 | `editables.md` | Shapes and pictures made in code (`Shapes.sweep`, `Shapes.extrude`, `Shapes.lathe`, `EditableMesh`, `EditableImage`): rounded crates, columns, walls with windows, roads and tracks; a ramp or rock that fits the place, a flag, a sign, a texture. Turning one thing into another, for every player (`Morph.into`: a bee into a car, a crate into a chest). |
 | `animation.md` | How characters move their bodies: a sword swing or a wave from a script (`LoadAnimation`; tracks that fade in, fade out and blend: `Play(fadeTime, weight, speed)`, `Stop(fadeTime)`, `AdjustWeight`), emotes, steps that keep pace with the ground, `Crouching` and `AimPitch`, turning a joint (`SetBonePose`: an arm that aims); creatures and plants moved on the GPU (`MeshPart.Motion`). |
 | `effects.md` | Lighting moods (golden hour, night); fire, smoke, sparkles, fireworks, waterfalls, muzzle flashes and tracers; particles (flipbooks, 3D particles with `ParticleEmitter`'s `MeshId`, `VelocityParallel` sparks), explosions and lights; the sky and air (`Atmosphere`); dissolves and glows on a part's surface (`BasePart.Vfx`, `VfxDissolve`, the built-in `vfx:*` masks); beams (`Beam.Jitter` for lightning), trails, signs and tiles on parts; the picture's colour, blur, focus and sun rays. |
-| `movers.md` | Pushing a character or a part: knockback, a dash, flying, a hovering platform (`BodyVelocity`, `LinearVelocity`, `AlignPosition` and the rest); players and what the server simulates pushing each other (`SetNetworkOwner`); moving a part by its CFrame: a teleport (`PivotTo`, a reset) or a tween or loop that steers it; thick raycasts (`Spherecast`, `Blockcast`). |
-| `gui.md` | GUIs that fit any screen (`ScreenGui`: aspect ratio, size limits, automatic size), gradients, rich text, notifications, hiding the player list or hotbar; a GUI over or on a part (`BillboardGui`, `SurfaceGui`: a name tag, a sign, a scoreboard, a shop's screen). |
+| `movers.md` | Pushing a character or a part: knockback, a dash, flying, a hovering platform (`BodyVelocity`, `LinearVelocity`, `AlignPosition` and the rest); players and what the server simulates pushing each other (`SetNetworkOwner`); moving a part by its CFrame: a teleport (`PivotTo`, a reset) or a tween or loop that steers it (a moving platform, and a character keeping its speed off it); thick raycasts (`Spherecast`, `Blockcast`). |
+| `gui.md` | GUIs that fit any screen (`ScreenGui`: aspect ratio, size limits, automatic size), gradients, rich text, notifications, hiding the player list or hotbar; one player's HUD changed from the server (`PlayerGui`, `ResetOnSpawn`: a hit counter); a GUI over or on a part (`BillboardGui`, `SurfaceGui`: a name tag, a sign, a scoreboard, a shop's screen). |
 | `sounds.md` | Sounds in 3D; the game's own audio files as `SoundId` (uploaded media: URLs, formats, limits); the default character sounds (footsteps by floor, jump, land, fall, climb, die: turning them off, a floor's own footsteps) and the shell's click and notification sounds. |
 | `chat.md` | Doing something with chat (it's there without code): channels, commands, announcements, who hears what, words over an NPC (bubbles). |
+| `scripts.md` | Code that lives in a thing and ends with it (`Script`, `LocalScript`: a tool's, an NPC's, each character's; its connections and loops stop when it's destroyed or disabled); events run at resumption points instead of at once (`Workspace.SignalBehavior` Deferred). |
 <!-- /engine-docs:table -->
 
 Where those pages say `agent.gameAssets.search(...)`, that's the SiteMills agent's way to search the asset library. From the CLI, it's `sitemills-cli game-assets search` ([section 6](#6-art-and-sound-from-the-asset-library)).
@@ -173,6 +175,9 @@ export const place: EnginePlace = ({ Workspace, Players, CollectionService }) =>
 ```
 
 - **Server and client:** `place.ts` decides what happens. `client.ts` shows it and sends input. A client asks the server through a RemoteEvent, and the server checks the request (range, cooldown, cost): anything a client sends is a claim.
+  - The server can change one player's HUD itself: `player.PlayerGui` holds that player's copies of StarterGui's GUIs, as on Roblox (`gui.md`).
+  - A tool's `Equipped` and `Unequipped`, `CharacterAdded` and `Players.PlayerAdded` fire in the client script too.
+  - Code that belongs to one thing (a tool, an NPC, each character) can be a `Script` or `LocalScript` inside it, and it stops when that thing is destroyed (`scripts.md`).
 - **Where the differences from Roblox are:**
   - `new Instance("Part")`, not `Instance.new`.
   - Methods with a dot: `part.Touched.Connect(fn)`.
@@ -196,6 +201,8 @@ sitemills-cli deploy     # publish it at your site address
   - Add `solo` to the link's query (`&solo`, or `?solo` on a link without one) to play alone in the page, with no room.
   - Add `debug` the same way to put the game's view on `window.__game` for the browser's console: `__game.localPlayer`, `__game.engine`.
 - **Phones:** touch controls are built in: a thumbstick, a jump button, a hotbar for tools and a button for prompts. Try the preview on a phone.
+- **Game controllers:** gamepads work with no extra code: the left stick walks, A jumps, the right stick turns the camera, R2 uses the held tool, L1 and R1 change tools, X presses a prompt, and the title screen and menus take the D-pad, A and B. Nintendo pads' buttons go by their own names on the page (B jumps where an Xbox pad's A does), and the controls list shows the buttons of the pad the player holds. `input.md` covers binding a game's own actions to buttons.
+- **The pause menu:** `Esc`, or Start on a pad, opens it with no extra code: Resume, the game's own pages (`shell.pages`), Settings, Controls and Help. On the Controls page players rebind the keys and pad buttons of the default controls and of every action the game binds with `ContextActionService`; their choices are kept per game in their browser, and the prompts and the controls list follow them. `rounds-and-shell.md` covers adding pages and settings.
 - **Tests on push:** push runs the game's tests and prints any that fail, with why. Treat a failing test as a bug in the game or the test.
 
 ---
@@ -213,7 +220,7 @@ On the engine, a library file's `url` goes straight into the instance that shows
 
 | Asset | On the engine | The reference |
 |---|---|---|
-| `MODEL` | A `MeshPart` with `MeshId = url`. The model is fitted inside the part's `Size`, keeping its proportions, and collides as that box. | `docs/world.md` |
+| `MODEL` | A `MeshPart` with `MeshId = url`. The model is fitted inside the part's `Size`, keeping its proportions, and collides as that box. Set `CollisionFidelity` to `Hull` or `PreciseConvexDecomposition`, before the part is in the world, for collision shaped like the model: an archway to walk through, a building to walk into. | `docs/world.md` |
 | Animated `MODEL` (it lists `animations`) | `modelCharacter(name, url, { idle, walk, run, jump, die })` with the model's own clip names: an NPC, or every player's look as `StarterCharacter`. | `docs/world.md`, `docs/animation.md` |
 | `SOUND` | A `Sound` in a part (heard from there) or in Workspace (heard everywhere): `sound.SoundId = url`, then `sound.Play()`. | ENGINE.md, "Sounds, teams, name tags"; `docs/sounds.md` |
 | `IMAGE` | A `Decal` or `Texture` on a part's face (`Texture = url`), or a GUI's `ImageLabel` (`Image = url`). | `docs/effects.md`, `docs/gui.md` |
@@ -282,8 +289,9 @@ sitemills-cli game-assets blender-model remix_car.py \
 - **Saving:**
   - `DataStoreService` keeps data between visits, per key: `GetAsync`, `SetAsync`, `UpdateAsync`, and ordered stores for leaderboards.
   - When the platform restarts a room's server (a deploy), players move to a fresh one and keep what the game saved.
-- **What fits:** a few thousand parts, about 400 walking NPCs at once (600 at most), and 15 collision groups. Prefer large parts to many small ones.
-- **Not here yet:** gamepads, swimming, collision shaped like a model, and animations from Roblox's library (`rbxassetid://`). ENGINE.md's "Limits" section has the full list for your version.
+- **What fits:** a few thousand parts, about 400 walking NPCs at once (600 at most), 15 collision groups, and terrain up to 2,048 chunks of 64 studs (a 2,900-stud square one chunk deep; an island 1,600 studs across, with its sea and mountains, is about 1,400). Prefer large parts to many small ones.
+- **Water and moving platforms:** characters swim in terrain water (the Humanoid's `Swimming` state, as on Roblox), and loose parts float or sink in it by their material. A character who jumps or walks off a moving platform keeps its speed, so a jump on a moving boat lands back on it.
+- **Not here yet:** animations from Roblox's library (`rbxassetid://`), and StarterCharacterScripts and StarterPlayerScripts (a LocalScript is made in the client script). ENGINE.md's "Limits" section has the full list for your version.
 
 ---
 
