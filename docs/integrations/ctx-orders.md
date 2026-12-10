@@ -18,10 +18,6 @@ Read the focused topic page that matches your task before implementing a specifi
    - **When to use**: Marketplaces or multi-vendor platforms where separate sellers receive payouts directly.
    - **How it works**: Onboard each seller with `ctx.orders.createAdHocOnboardingLink(...)`, store their `connectedAccountId`, and pass `connectedAccountId` into `ctx.orders.checkout(...)`. See `docs/ctx-orders-marketplace.md` for full code examples.
 
-### Stripe Connect Account & Charge Model
-
-Newly provisioned connected merchant accounts created after the Express controller cutover (both project accounts and marketplace seller accounts) use Stripe's `controller` configuration (`stripe_dashboard.type = "express"`, `losses.payments = "stripe"`, `fees.payer = "account"`, `requirement_collection = "stripe"`) paired with **Direct Charges** (`Stripe-Account` scoped Checkout Sessions). Under this model, Stripe Express handles merchant KYC/verification, payout settlement timing, dispute tools, and negative-balance loss liability directly, and connected accounts pay Stripe processing fees, Stripe Tax, and applicable Stripe product fees directly to Stripe (SiteMills still pays Radar fees if enabled and pays $0 in Connect active-account/payout platform fees). Existing accounts created before the cutover remain legacy `type = "express"` accounts (SiteMills remains responsible for their negative-balance losses and existing sellers retain the 7-day payout hold). By policy scope choice, SiteMills requests `us_bank_account_ach_payments` only for `US` accounts while requesting `card_payments` and `transfers` for all countries (even though Stripe supports cross-border USD ACH for selected non-US countries).
-
 ## Method Quick Reference
 
 | Area | Methods | Guide |

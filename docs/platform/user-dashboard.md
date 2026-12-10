@@ -157,7 +157,7 @@ Sections and capabilities:
 - `Team Members`: invite users, update member role, remove member (permission-gated).
 - `Share Project`: copy share link.
 - `Notifications`: notification preference toggles.
-- `AI Assistants`: the owner lets people use the live site from their AI assistants (the actions in `site-actions.json`, approved exactly as listed; a deploy that changes them waits for the owner's review) and sets the required daily call limit (owner only; shown for the sites selected for early testing, and wherever the setting is on so the owner can turn it off). See `docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md` section 9 and `docs/platform/site-actions.md`.
+- `AI Assistants`: the owner lets people use the live site from their AI assistants (the actions in `site-actions.json`, approved exactly as listed; a deploy that changes them waits for the owner's review) and sets the required daily call limit (owner only; shown for every project while SiteMills has AI assistants' use of sites on, and wherever the setting is on so the owner can turn it off). See `docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md` section 9 and `docs/platform/site-actions.md`.
 - `Danger Zone`: delete project permanently.
 
 API key concept:

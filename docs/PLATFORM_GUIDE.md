@@ -97,6 +97,11 @@ The table below lists the supported integrations, whether they are available on 
 - **Google Workspace (`ctx.googleWorkspace`)**: Access connected Google Calendar, Drive, Docs, Sheets, and Gmail via dashboard-authorized OAuth credentials.
 - **Runtime Logging (`ctx.logs`)**: Structured logging from backend handlers (`log`, `info`, `warn`, `error`) visible in the dashboard.
 
+---
+
+## 5. Site Actions: Letting AI Assistants Use a Live Site
+
+To let people use the live site from their own AI assistant (through the separate SiteMills Sites connector, `https://sitemills.com/mcp/sites`), declare the handlers it offers in `site-actions.json` at the project's root. The format and rules are in [Site actions](platform/site-actions.md). Push the file and deploy to PROD: actions run only on the live site, anonymously. Anyone with a SiteMills account can call a `signIn: "none"` action again and again, up to the site's daily limit and their own limits, so declare only actions that are safe for anyone to call repeatedly. Text that asks for secrets (passwords, card numbers, one-time codes, API keys, in any case and with look-alike letters) is refused, and names may not contain `sitemills` or have `official`, `verified`, `system` or `admin` as a word. Then the project owner turns it on in Settings → AI assistants (`https://sitemills.com/project/<projectId>/settings`) and chooses a daily call limit (1 to 100,000 calls a day); after a changed file is deployed, the owner confirms it there. The CLI can't do either. Any project's owner can turn it on.
 
 ---
 

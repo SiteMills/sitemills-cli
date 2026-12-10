@@ -7,7 +7,7 @@ Part of `docs/ctx-orders.md`. Covers seller onboarding (`createAdHocOnboardingLi
 - Any signed-in user (`ctx.user.email`) can onboard as a seller or landlord via `ctx.orders.createAdHocOnboardingLink`. The resulting connected account belongs to your site **and** strictly to that signed-in user.
 - Only the seller who owns an account can resume its onboarding by passing their existing `connectedAccountId`. Passing another seller's account ID rejects the request even for the site owner.
 - A user can create up to 20 new seller accounts per day per mode (`TEST` and `LIVE`), with no lifetime cap; resuming an existing account does not count toward the daily limit.
-- Newly created seller accounts provisioned after the Express controller cutover use Stripe's `controller` model (`stripe_dashboard.type = "express"`, `losses.payments = "stripe"`, `fees.payer = "account"`, `requirement_collection = "stripe"`) paired with Direct Charges, with no platform 7-day payout hold; Stripe manages seller KYC, payout settlement timing, disputes, and negative-balance loss liability directly, and sellers pay Stripe processing, Stripe Tax, and applicable Stripe product fees directly. Existing seller accounts created before the cutover remain legacy `type = "express"` accounts (SiteMills still covers their negative-balance losses and retains their 7-day payout hold).
+- Each seller's payout schedule is shown in their Stripe Express dashboard.
 - Any visitor can check out against any seller account belonging to the current site. Passing a `connectedAccountId` from another site or wrong key mode is rejected.
 
 ## 1. Sub-Merchant / Landlord Onboarding

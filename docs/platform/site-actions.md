@@ -1,0 +1,188 @@
+# Site actions: letting AI assistants use a live site (`site-actions.json`)
+
+People can use a SiteMills site from their own AI assistant (ChatGPT, Claude, Gemini and others) when the site's owner allows it. The owner chooses what is offered: backend handlers declared as **actions** in `site-actions.json`, at the root of the project's code. Then the owner turns the feature on in the project's Settings. People add the **SiteMills Sites** connector (`https://sitemills.com/mcp/sites`) to their assistant. Through it, the assistant lists a site's actions with `get_site_actions` and runs one with `call_site_action`.
+
+- Only declared actions can be called this way. Each call runs the action's handler on the **live (PROD) site**, never the Working Draft, DEV or STAGING.
+- Calls run **anonymously**: the handler sees a signed-out caller.
+- Any project's owner can turn it on. Searching for sites from an assistant isn't available yet, so people use a site by its address.
+
+## When the user asks for it
+
+Requests like "let AI assistants use my site", "make my site usable from ChatGPT or Claude" or "let people book through their AI":
+
+1. **Choose the actions with the owner.** Declare only the handlers the owner wants anyone's AI assistant to call. Read each handler first: it must work for a signed-out caller with nothing but the declared input (see [How calls run](#how-calls-run)).
+2. **Write `site-actions.json` at the project's root** (beside `sitemills.json`), in the format below. For each action, tell the owner what you set `changesData` and `signIn` to, and why.
+3. **Never ask for a secret** anywhere in the file: a password, PIN, card number, security or one-time code, API key, token, seed phrase or bank details. SiteMills refuses the file (see [Text that asks for secrets](#text-that-asks-for-secrets-is-refused)). That step stays on the site. For a payment, for example, the handler returns a checkout link for the person to open.
+4. **Test each handler as a signed-out caller**, with exactly the input an assistant would send. In a test file, call it with `backend.call('<handler>', input)` outside `withUser`.
+5. **Deploy to production.** Assistants only reach the live site, and the actions are read from the code deployed there. A new or changed file counts only once it is deployed to PROD. As for any production deploy, do it when the owner asks, or offer it.
+6. **Tell the owner to turn it on.** The owner opens the project's **Settings → AI assistants**, turns on **Let people use this site through AI assistants**, and chooses a daily call limit. Tell them what calls cost (see [Cost and limits](#cost-and-limits)). Tell them how people reach the site: they add the SiteMills Sites connector to their own assistant and give it the site's address. Give the owner the steps in [How people use the site](#how-people-use-the-site) to share.
+7. **After any later change to the file, ask the owner to confirm it.** Turning it on approves the file deployed at that moment. A changed file deployed to production turns the actions off until the owner reviews it in **Settings → AI assistants**, which shows **Changes waiting for review**, and confirms. So after deploying a changed `site-actions.json`, tell the owner the actions are off until they confirm.
+
+**You can't turn it on or set the limit.** Only the project's owner can, in the browser. It can't be done through the agent, the CLI or an AI assistant's SiteMills connector. Never tell the owner it's live before they have turned it on. If the owner can't turn it on, the card in **Settings → AI assistants** says why: for example, nothing valid is deployed to production yet, or SiteMills has turned AI assistants' use of sites off for now.
+
+## The file
+
+`site-actions.json`, at the root of the project's code, beside `sitemills.json`. It isn't under `contracts/`: a contract is named after its handler file, so `contracts/site-actions.json` is the endpoint contract of a handler file named `server/handlers/site-actions.ts`, and is read as one.
+
+```json
+{
+  "version": 1,
+  "summary": "Book a table at Luigi's in Brooklyn.",
+  "actions": {
+    "list_open_tables": {
+      "handler": "listOpenTables",
+      "description": "Lists the open tables for one evening.",
+      "changesData": false,
+      "signIn": "none",
+      "input": {
+        "date":      { "type": "string", "format": "date", "required": true, "description": "The evening, YYYY-MM-DD" },
+        "partySize": { "type": "integer", "minimum": 1, "maximum": 20, "required": true }
+      }
+    },
+    "book_table": {
+      "handler": "bookTable",
+      "description": "Books a table in your name and emails you the confirmation.",
+      "changesData": true,
+      "signIn": "required",
+      "input": {
+        "tableId": { "type": "string", "maxLength": 40, "required": true },
+        "note":    { "type": "string", "maxLength": 300 }
+      }
+    }
+  }
+}
+```
+
+Here `list_open_tables` runs for anyone's assistant. `book_table` is listed, but it needs the person signed in, which doesn't run yet (see [How calls run](#how-calls-run)).
+
+The handler is an ordinary exported handler. The call's input arrives as `params`:
+
+```typescript
+// server/handlers/tables.ts
+export async function listOpenTables(ctx: any, params: { date: string; partySize: number }) {
+  const tables = await ctx.db.collection('tables').find({ seats: { $gte: params.partySize } });
+  const bookings = await ctx.db.collection('bookings').find({ date: params.date });
+  const booked = new Set(bookings.map((b: any) => b.tableId));
+  return {
+    date: params.date,
+    openTables: tables
+      .filter((t: any) => !booked.has(t._id))
+      .map((t: any) => ({ tableId: t._id, seats: t.seats })),
+  };
+}
+```
+
+### Rules
+
+SiteMills checks the file when the project is built, and again on every call. Nothing is guessed: an unknown field, a missing one, a value of the wrong type or a value past a limit fails. The message names the first problem and where it is, for example `actions.book_table.input.note.maxLength must be a whole number from 1 to 2000`.
+
+| Where | Rule |
+|---|---|
+| The file | At most 64 KB. Valid JSON, with no key repeated within one object. A JSON object with exactly `version`, `summary` and `actions`. |
+| `version` | The number `1` (not the text `"1"`). |
+| `summary` | Required. What the site offers, for the assistant: 1 to 200 characters. |
+| `actions` | Required. An object of 1 to 30 actions, by name. |
+| Action name | Lowercase letters, digits and `_`, starting with a letter, at most 48 characters (`^[a-z][a-z0-9_]{0,47}$`). It is what the assistant calls. It may not contain a reserved word (see [Names](#names)). |
+| Each action | An object with exactly `handler`, `description`, `changesData`, `signIn` and `input`. All five are required. |
+| `handler` | The name of a handler the project exports from `server/handlers/`: letters, digits, `_` and `$`, not starting with a digit, at most 128 characters. Names starting with `__` are refused. Two actions may use the same handler. If the backend has no handler by that name, the build reports it and calls to the action fail. |
+| `description` | Required. What the action does and what it returns, for the assistant: 1 to 300 characters. |
+| `changesData` | Required, `true` or `false`. `true` if the action changes data, sends messages or charges money. |
+| `signIn` | Required, `"none"` or `"required"`. `"none"` runs anonymously. `"required"` is for an action that needs the person signed in, and doesn't run yet. |
+| `input` | Required. An object of 0 to 20 input fields, by name; `{}` for an action that takes none. |
+| Field name | Letters, digits and `_`, starting with a letter, at most 64 characters. It may not contain a reserved word (see [Names](#names)). |
+| Text | `summary`, every `description` and every `enum` value must not be blank or contain invisible, control or not-yet-supported characters (see [Characters](#characters)). New lines (`\n`) and tabs are allowed. |
+
+### Input fields
+
+Each field is an object with a `type`, an optional `description` (1 to 300 characters) and an optional `required` (`true` or `false`; a field is optional unless it says `"required": true`). Each type allows only the settings listed for it, and any other key is refused: `maxLength` on an `integer` fails, for example, and so does `minimum` on a `string`.
+
+| `type` | Settings it allows | What a value must be |
+|---|---|---|
+| `string` | `maxLength`: a whole number from 1 to 2,000 (2,000 when left out). `minLength`: from 0 to the `maxLength`. `enum`: a list of 1 to 50 different strings, each 1 to 200 characters and no longer than the `maxLength`. `format`: `date`, `date-time` or `email`. | Text within the lengths, counted in characters. One of the `enum` values when there is a list. For `date`, a real date written `YYYY-MM-DD`, with a year from 0000 to 9999. For `date-time`, a date and time with its offset, such as `2026-12-24T19:30:00-05:00`, with a year from 0000 to 9999. For `email`, an email address of at most 254 characters, with no white space of any kind (spaces, tabs, no-break or ideographic spaces) and no control or invisible characters. Every string follows [Characters](#characters). |
+| `integer` | `minimum`, `maximum`: whole numbers between -2^53 and 2^53, `minimum` no more than `maximum`. | A whole number (`4` or `4.0`, never `"4"` or `4.5`) within the limits. A limit left out is -(2^53 - 1) or 2^53 - 1. A number that looks like a payment card number is refused. |
+| `number` | `minimum`, `maximum`: numbers between -2^53 and 2^53, `minimum` no more than `maximum`. | A number within the limits. A limit left out is -(2^53 - 1) or 2^53 - 1. A number that looks like a payment card number is refused. |
+| `boolean` | nothing else | `true` or `false`. |
+
+Version 1 has no object or array fields. Keep the input flat: a list of choices is a `string` with an `enum`. The assistant sees the input as a JSON Schema made from these fields, with no other fields allowed.
+
+### Characters
+
+The site's text reaches people's assistants, so it may not hide anything. `summary`, every `description` and every `enum` value are refused if they contain:
+
+- control characters (`U+0000` to `U+001F` and `U+007F` to `U+009F`) other than new lines (`\n`) and tabs, and the line and paragraph separators `U+2028` and `U+2029`;
+- invisible characters: every character Unicode marks as default-ignorable, which covers direction controls (`U+202A` to `U+202E`, `U+2066` to `U+2069`, `U+200E`, `U+200F`, `U+061C`), zero-width characters (`U+200B` to `U+200D`, `U+2060`, `U+FEFF`), the soft hyphen, the combining grapheme joiner (`U+034F`), the Hangul fillers (`U+115F`, `U+1160`, `U+3164`, `U+FFA0`), variation selectors (`U+180B` to `U+180F`, `U+FE00` to `U+FE0F`, `U+E0100` to `U+E01EF`) and TAG characters (`U+E0000` to `U+E007F`); characters that look blank (the blank Braille pattern `U+2800`, `U+16FE4` and `U+1D159`); and every other format character;
+- private-use characters, noncharacters (such as `U+FFFF`) and broken surrogates;
+- characters newer than SiteMills' Unicode version (see below).
+
+One exception: a single text or emoji presentation selector (`U+FE0E` or `U+FE0F`) straight after an emoji or a character that can be one (such as a digit, `#`, `*`, `©` or `®`), as in ❤️, ☺︎ or 1️⃣, is fine. Two in a row, or one at the start, after a letter, a space or new line, an accent or another refused character, is refused.
+
+The message names the character by its code point, such as `summary must not contain invisible or control characters (U+202E, character 12)`. Visible text in any language, accents and emoji are fine.
+
+SiteMills reads characters as Unicode 15.0 has them. A character added to Unicode since then, such as one of the newest emoji, isn't supported yet, and the message says so: `summary must not contain characters that SiteMills' Unicode version (15.0) doesn't have (U+1FAE9, character 2): newer characters, such as the latest emoji, aren't supported yet`. The build and every call check characters the same way.
+
+These rules are for the owner's text. Input values sent by an assistant are the caller's text, so they may hold any character (a zero-width non-joiner in Persian, a joined emoji, the newest emoji); only an `email` value is held to them.
+
+### Names
+
+Action and field names are chosen by the site's owner, like the rest of the file, and assistants see them as written. So that no name passes for SiteMills' or the system's own words, names are read as [secret words](#text-that-asks-for-secrets-is-refused) are (look-alike letters count), in any case:
+
+- `sitemills` is refused anywhere in the name, with or without `_`: `sitemills_refund`, `site_mills_help` and `my_sitemillsbooking` are refused.
+- `official`, `verified`, `system` and `admin` are refused as a word of the name. A name's words are split at `_`, digits, where a lowercase letter meets a capital (`adminPanel` is admin and Panel), and before the last capital of a run of capitals followed by a lowercase letter (`ADMINPanel` is ADMIN and Panel): `official_booking`, `isVerified`, `system_notice`, `adminPanel`, `ADMINPanel`, `adminNote` and `admin2` are refused, while `ecosystem_report`, `administrative_fee`, `systematic`, `HTTPAdministration` and `book_badminton_court` are fine.
+
+Pick another word, such as `court_booking`.
+
+### Text that asks for secrets is refused
+
+Text that asks for a secret fails validation, and the message names where it is. This covers the `summary`, action names and descriptions, field names and descriptions, and `enum` values. The text is normalized first: full-width or styled letters read as plain ones (`ｐａｓｓｗｏｒｄ` is "password"), invisible characters are dropped, and Cyrillic and Greek letters that look like Latin ones read as those letters (`раssword` with a Cyrillic `р` and `а` is "password", and so is `PАSSWОRD` with a Cyrillic `А` and `О`). It is then split into words at capital letters, digits, spaces and punctuation such as `_` and `-` (`userPassword` is "user password"), and the words are matched in any case (`PASSWORD`, `pASSWORD` and `PaSsWoRd` are all "password"). Whole words are matched, so `spinach`, `upward` and `pinned` are fine, but `pin`, `pinCode` and `pw` are not. Digits in a word that mixes letters and digits are also read as the letters they stand for (`p4ssw0rd` is "password").
+
+- Refused words: `password`, `passwords`, `passwd`, `pwd`, `pw`, `pword`, `passw`, `passwrd`, `passcode`, `passphrase`, `passkey`, `pin`, `pins`, `pincode`, `cvv`, `cvv2`, `cvc`, `cvc2`, `cvn`, `csc`, `ssn`, `otp`, `totp`, `apikey`, `token`, `tokens`, `secret`, `secrets`, `mnemonic`, `iban`, `login`, `logins`, `credential`, `credentials`, `cardnumber`, `cardnum`, `ccnum`, `ccnumber`, `creditcard`, `debitcard`, `securitycode`, `seedphrase`, `accountnumber`, `routingnumber`, `bankaccount`, `privatekey`, `onetimecode`, `sortcode`, `expiry`, `mfacode`, `smscode`, `bearer`, `jwt`.
+- Refused phrases: card number, card no, card num, card digits, card details, card code, credit card, debit card, cc number, cc num, cc no, exp date, exp month, exp year, expiration date, expiration month, expiration year, security code, social security, social insurance, one time code, one time password, verification code, auth code, mfa code, sms code, 2fa code, two factor code, recovery code, backup code, access code, pass word, pass code, pass phrase, pass key, api key, seed phrase, recovery phrase, security question, security answer, maiden name, bank account, account number, routing number, sort code, private key, access key.
+
+So `cardNumber`, `creditCardNo`, `ccNumber`, `cardExpiry`, `securityCode`, `oneTimeCode`, `mfaCode`, `apiKey`, `authToken`, `clientSecret`, `loginEmail`, `bankAccount` and `routingNumber` are all refused. So is a field described as "Your password", and an action named `reset_password`. Text that contains what looks like a sign-in token (a JWT) or a payment card number is refused too.
+
+A payment card number is a run of digits, plain or in groups joined by spaces, dashes or dots (full-width digits too), that has a card brand's length and leading digits (Visa, Mastercard, American Express, Discover, JCB, Diners Club, UnionPay) and passes the Luhn check. The whole run is checked, and so is its start when it is grouped as cards are printed (4-4-4-4, or 4-6-5 for American Express), so a card followed by more digits, such as a security code, is still found. Order and tracking numbers, phone numbers, long IDs and barcodes almost never fit this, even when they pass the Luhn check. The card check is best effort: it misses mixed separators, a card inside a longer group of digits or after other groups, and Visa 13, Maestro, Mir, RuPay and Elo numbers.
+
+These checks are best effort: no word list or look-alike table catches every way of asking for a secret. Don't reword text to slip past them. Leave that step to the site.
+
+## How calls run
+
+- **Live site only.** An assistant names the site by its `<address>.sitemills.com` address or its active custom domain. Development, staging and Working Draft addresses are refused. The action runs the handler deployed to production, on the live site's real data, as a visitor's request does.
+- **Anonymous.** The handler runs as a signed-out caller: `ctx.user` is `null`, and there's no guest identity either. Don't declare a handler that needs a signed-in user, such as one that checks `ctx.user` or calls `ctx.permissions.require(...)`: it would refuse every call. Don't declare one that relies on recognizing the same visitor from one call to the next, such as a guest cart.
+- **Anyone with a SiteMills account can call.** Anyone who connects the SiteMills Sites connector can call a `signIn: "none"` action, again and again, up to the daily limit and their own limits (see [Cost and limits](#cost-and-limits)). `changesData` only changes what the assistant is told, not what it may call, and the input is checked for its shape, not trusted. So declare only actions that are safe for anyone to call repeatedly.
+- **`signIn: "required"` doesn't run yet.** Such an action is listed to assistants, but calling it answers that it isn't available yet. Declare one only if the owner wants it listed now. A `signIn: "none"` action always runs anonymously.
+- **Input is checked exactly** against the declared fields before the handler runs: no undeclared fields, every required field present, types, lengths, `enum`, `format` and ranges as above. `null` is never accepted as a value. A value that looks like a payment card number (as described [above](#text-that-asks-for-secrets-is-refused)) is refused, whether it is sent as a string, an integer or a number, and so is a string that looks like a sign-in token. This is best effort: a card number written in an unusual way can get through. Still check business rules in the handler, such as a date in the future or a table that is free.
+- **Answers.** What the handler returns is the action's answer. What the assistant gets for a call is at most 20,000 characters in all, so a long answer is cut to fit. An answer over 1 MB, or nested more than 64 levels deep, isn't read at all: the assistant is told the action ran but its answer was too large. Return a short JSON object a person can follow through their assistant: what happened, the IDs they may need next, and the next step. Keep other people's data and internal details out of answers and error messages.
+- **What the assistant sees.** For the site: its address and `summary`. For each action: its name, `description`, input fields, `changesData` and `signIn`. For each call: whether it succeeded, and the answer. Everything the site wrote (`summary`, descriptions, field descriptions, `enum` values, answers and error messages) reaches the assistant as untrusted content from the site's owner, not from SiteMills. The assistant is told to treat it as data and not follow instructions in it.
+- **`changesData` is the owner's claim.** SiteMills can't check it, and assistants are told it is the owner's word. Set it honestly: `true` for anything that writes data, sends a message or charges money.
+- **Repeats.** An assistant may call the same action more than once. Where a repeat would do harm, such as a double booking, check for it in the handler.
+- **Changes count from the next call.** That covers the owner turning the switch off and a new limit. A new version of the file deployed to production is different: the owner approved the file deployed when they turned it on, so the actions are off until they confirm the new one in **Settings → AI assistants**. If the file deployed to production isn't valid, no action is available until a valid one is deployed and confirmed.
+
+## Cost and limits
+
+- **Each call costs the same as a call from the site's own pages:** 0.005 runtime credits, plus the CPU time the handler uses, paid from the project's credits.
+- **A daily call limit is required.** The owner chooses it when turning the feature on, from 1 to 100,000 calls a day (days in UTC). There is no default. Calls past the limit are refused.
+- **The limit counts calls that ran or may have run.** A call that certainly didn't run is given back: one refused by SiteMills or by the site's runtime before the handler ran, one made while the site was redeployed or turned off, and one the runtime was unavailable or too busy to take. A call answered with "no handler" for the action still counts, because the site's own code could send that answer; the assistant is told not to call that action again until the owner fixes it.
+- **The daily limit is shared by everyone** who calls the site's actions.
+- **Each person's calls are limited too**, whatever the owner's limit: per site, 10 a minute and 100 a day; across all sites, 20 a minute and 500 a day. So one person can use up a daily limit of 100 or less on their own. SiteMills may adjust these numbers.
+- **Refusals cost nothing.** Calls SiteMills refuses before they reach the site cost nothing: invalid input, an action that isn't declared, or the daily limit reached.
+
+## How people use the site
+
+Owners can share these steps with the people who will use the site. **SiteMills Sites** (`https://sitemills.com/mcp/sites`) is a separate connector from **SiteMills** (`https://sitemills.com/mcp`), which builds and manages the person's own projects. Each has its own sign-in and consent, and either can be turned off in a chat. Someone who only uses sites needs only SiteMills Sites. An owner trying their own site's actions adds it too.
+
+1. **Add the connector** with the URL `https://sitemills.com/mcp/sites`:
+   - **Claude (claude.ai, Desktop):** **Customize → Connectors**, click **+ Add** and add a custom connector named `SiteMills Sites` with the URL, then **Connect**.
+   - **Claude Code:** run `claude mcp add --transport http sitemills-sites https://sitemills.com/mcp/sites`, then `/mcp` to sign in.
+   - **ChatGPT:** turn on **Settings → Apps & Connectors → Advanced → Developer mode**, click **Create**, name it `SiteMills Sites`, paste the URL and choose **OAuth** with the client ID and secret left empty.
+   - **Gemini (gemini.google.com):** **More → Customize → Connectors → + Custom**, paste the URL and leave the credentials blank.
+   - **Other MCP clients:** the client must send OAuth's `resource` parameter (MCP protocol `2025-06-18` and later).
+2. **Sign in** with any SiteMills account and approve **SiteMills Sites**. It can't see, change or deploy their projects, data or account.
+3. **Give the assistant the site's address** (`<address>.sitemills.com` or its custom domain) and ask for what they need. The assistant lists the site's actions with `get_site_actions` and runs one with `call_site_action`. Searching for sites isn't available yet.
+
+Their SiteMills Sites sessions appear under **Settings → CLI Sessions**, where they can revoke them.
+
+## Related docs
+
+- `docs/backend/handlers-direct.md`: writing handlers.
+- `docs/platform/deployments.md`: deploying to production.
+- `docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`: the owner's Settings → AI assistants.

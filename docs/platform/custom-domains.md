@@ -36,6 +36,26 @@ URLs, links, cookies, or third-party callback registrations. Those are separate
 site/application settings. Before disconnecting a primary that has additional
 domains, promote another domain first. This prevents orphaning the other domains.
 
+## Moving a domain held by another SiteMills site
+
+Each custom hostname (primary or additional) belongs to one SiteMills project at
+a time. Adding a hostname already attached to another SiteMills site answers
+`409` with `errorType` `HOSTNAME_CLAIMED`.
+
+To move it, prove DNS control in either view of the **Domains** tab (**Move it
+here**) or via the takeover endpoints:
+
+1. Start a transfer (`POST /takeover` with `{ "domain": "www.example.com" }`) to
+   get a verification TXT record (`txtHost`, `txtValue`). The same challenge
+   stays valid for 7 days.
+2. Publish that TXT record at the domain's DNS provider and verify
+   (`POST /takeover/verify`). `state` is `WAITING` until visible in public DNS,
+   then `MOVED`: the hostname leaves the other site and attaches to this project
+   (as its primary domain, or as an additional domain if a primary is already
+   set).
+3. The project that lost the hostname shows a dismissible notice in its
+   **Domains** tab for 30 days (`GET /notices`, `DELETE /notices/{hostname}`).
+
 ## API and lifecycle
 
 All routes below are beneath `/api/v1/dashboard/projects/{projectId}/domains`:
@@ -46,6 +66,10 @@ All routes below are beneath `/api/v1/dashboard/projects/{projectId}/domains`:
 | POST | `/aliases` | Attach an existing hostname |
 | POST | `/aliases/{domain}/verify` | Check domain readiness |
 | DELETE | `/aliases/{domain}` | Disconnect an additional hostname |
+| POST | `/takeover` | Start moving a hostname held by another SiteMills site; returns a 7-day TXT challenge (`txtHost`, `txtValue`) |
+| POST | `/takeover/verify` | Check DNS for the takeover TXT record; moves the hostname once visible (`WAITING` or `MOVED`) |
+| GET | `/notices` | List hostnames moved away from this project by their DNS owner in the last 30 days |
+| DELETE | `/notices/{hostname}` | Dismiss a domain release notice |
 | POST | `/aliases/{domain}/managed` | Prepare this domain's DNS review |
 | GET | `/aliases/{domain}/managed` | Read DNS review/delegation status |
 | POST | `/aliases/{domain}/managed/confirm` | Confirm reviewed records and DNSSEC |

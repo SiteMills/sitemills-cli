@@ -111,6 +111,7 @@ SiteMills apps are built on declarative contracts, automatic RPC discovery, sand
 | **[Data Operations & Lua Runtime](docs/DATA_OPERATIONS_AND_LUA.md)** | Complete JSON schemas for `sitemills-cli data-op` (`query`, `count`, `seed`, `mutation_preview`, `mutation_apply`, `execute_lua`), sandboxed Lua runtime (`input.docs`, `input.metadata`, allowed/blocked globals, return table structure), and flag restrictions (`--mock-user` strictly rejected in PROD, `--max-write-ops` bounds). | `sitemills-cli help data-op`<br>`sitemills-cli help run-lua`<br>`sitemills-cli help flags` |
 | **[Error Diagnostics & Troubleshooting](docs/ERROR_DIAGNOSTICS_AND_TROUBLESHOOTING.md)** | Intelligent CLI error hint engine, debugging MongoDB queries (e.g. `$regex has to be a string`, unknown operators), TypeScript compilation errors, RPC routing mismatches, and mutation count drift. | `sitemills-cli help errors` |
 | **[Games Guide](docs/GAMES_GUIDE.md)** | 3D multiplayer games on the SiteMills game engine (Roblox's classes and services in TypeScript, rooms, phones): start from a starter game (`game create "<name>" --template racing`), what's in the folder, the engine's reference (`server/framework/ENGINE.md`), check, push and play; art and sound from the game asset library; 2D games with Phaser. Every starter game's files are in [docs/games/templates](docs/games/templates). | `sitemills-cli help games` |
+| **[Site Actions](docs/platform/site-actions.md)** | Letting people use your live site from their own AI assistant: `site-actions.json` at the project's root (actions, typed input fields, the rules), how calls run (anonymously, on the live site only), cost and limits, and turning it on in Settings → AI assistants. | — |
 
 ---
 
@@ -196,6 +197,89 @@ Non-production environments (**DEV**, **STAGING**, and **Branch Previews**) are 
 
 4. **Production Environments (`PROD`)**:
    - Production URLs (`https://<site-address>.sitemills.com`) are always public and do not require authentication or preview tokens.
+
+---
+
+## Connect an AI Assistant (Remote MCP)
+
+AI assistants can also work with SiteMills directly, with no CLI install and no API keys: they connect over MCP (Streamable HTTP), and you sign in with your SiteMills account in the browser (OAuth 2.1). SiteMills has two separate connectors, each with its own sign-in, consent and sessions, and you can turn either off in a chat. Add the one you need, or both:
+
+| Connector | URL | For |
+|---|---|---|
+| **SiteMills** | `https://sitemills.com/mcp` | Building: create, read, edit, test and deploy your own projects, with the same access as the CLI. |
+| **SiteMills Sites** | `https://sitemills.com/mcp/sites` | Using other people's live sites through the actions their owners offer, for example checking a restaurant's open tables. It can't see, change or deploy your projects, your data or your account. |
+
+### Adding the SiteMills connector (building)
+
+- **Claude** (claude.ai, Desktop, Mobile, Cowork): **Customize → Connectors**, then search for **SiteMills**, or click **+ Add** and add a custom connector with the URL `https://sitemills.com/mcp`. Click **Connect** and sign in with your SiteMills account.
+- **Claude Code**: run the command below, then run `/mcp` inside Claude Code to sign in in the browser.
+  ```bash
+  claude mcp add --transport http sitemills https://sitemills.com/mcp
+  ```
+- **ChatGPT**: turn on **Settings → Apps & Connectors → Advanced → Developer mode**, then **Create**: URL `https://sitemills.com/mcp`, Authentication **OAuth** (leave the client ID and secret empty).
+- **Gemini** (gemini.google.com): **More → Customize → Connectors → + Custom**, URL `https://sitemills.com/mcp`, leave the credentials blank, then sign in to SiteMills. Gemini custom connectors need a personal Google account in the US (18+) with Gemini Apps Activity on.
+- **Gemini CLI, VS Code, Cursor and other MCP clients**:
+  ```json
+  {
+    "mcpServers": {
+      "sitemills": { "url": "https://sitemills.com/mcp" }
+    }
+  }
+  ```
+
+### Adding the SiteMills Sites connector (using live sites)
+
+Add it as its own connector, next to SiteMills if you use both. Someone who only uses sites needs only SiteMills Sites; a site owner who wants to try their own site's actions adds it too.
+
+- **Claude** (claude.ai, Desktop): **Customize → Connectors**, click **+ Add** and add a custom connector named `SiteMills Sites` with the URL `https://sitemills.com/mcp/sites`, then **Connect**.
+- **Claude Code**: run the command below, then run `/mcp` inside Claude Code to sign in.
+  ```bash
+  claude mcp add --transport http sitemills-sites https://sitemills.com/mcp/sites
+  ```
+- **ChatGPT**: with Developer mode on (as above), **Create** again: name `SiteMills Sites`, URL `https://sitemills.com/mcp/sites`, Authentication **OAuth** (leave the client ID and secret empty).
+- **Gemini** (gemini.google.com): **More → Customize → Connectors → + Custom**, URL `https://sitemills.com/mcp/sites`, leave the credentials blank. The same Google account requirements apply as for SiteMills.
+- **Other MCP clients**: a second `mcpServers` entry, `"sitemills-sites": { "url": "https://sitemills.com/mcp/sites" }`. The client must send OAuth's `resource` parameter (RFC 8707, required from MCP protocol `2025-06-18`). Without it, sign-in issues a SiteMills connector token, which `/mcp/sites` refuses.
+
+Then sign in with your SiteMills account and approve **SiteMills Sites** on its own consent page. To use a site, give your assistant its address (`<site-address>.sitemills.com` or its custom domain). The assistant lists what the site offers with `get_site_actions` and runs an action with `call_site_action`.
+
+- Calls run on the site's live (production) version, anonymously: the site gets the input your assistant sends, not your SiteMills account. The site's owner pays for them.
+- A site's descriptions and answers are its owner's words, not SiteMills'. Check the site's address and what your assistant is about to send before you approve a call. If you also use the SiteMills connector, turn it off in conversations where you use sites.
+
+Both connectors' sessions appear under **Settings → CLI Sessions** on sitemills.com (Sites sessions as **SiteMills Sites Connector**), where you can revoke them. More: [sitemills.com/cli#remote-mcp](https://sitemills.com/cli#remote-mcp) and [AI Assistants: Site Actions](https://sitemills.com/docs#ai-assistants-site-actions).
+
+---
+
+## Let AI Assistants Use Your Live Site (Site Actions)
+
+A site's owner can let people use the live site from their own AI assistant, through the SiteMills Sites connector. The owner chooses what is offered: backend handlers declared as **actions**. The full format and rules are in [Site actions](docs/platform/site-actions.md).
+
+1. **Declare the actions in `site-actions.json` at the project's root** (beside `sitemills.json`, not under `contracts/`). Each action names a handler exported from `server/handlers/`, says what it does and whether it changes data, and lists its input fields:
+   ```json
+   {
+     "version": 1,
+     "summary": "Book a table at Luigi's in Brooklyn.",
+     "actions": {
+       "list_open_tables": {
+         "handler": "listOpenTables",
+         "description": "Lists the open tables for one evening.",
+         "changesData": false,
+         "signIn": "none",
+         "input": {
+           "date":      { "type": "string", "format": "date", "required": true, "description": "The evening, YYYY-MM-DD" },
+           "partySize": { "type": "integer", "minimum": 1, "maximum": 20, "required": true }
+         }
+       }
+     }
+   }
+   ```
+   - Calls run anonymously (`ctx.user` is `null`), so declare only handlers that work for a signed-out caller with nothing but the declared input. Actions with `"signIn": "required"` are listed but don't run yet.
+   - Anyone with a SiteMills account can call a `"signIn": "none"` action through SiteMills Sites, again and again, up to your limits. The daily limit is shared by every caller, and one caller may make 100 calls a day to one site (and 10 a minute), so one caller can use up a limit of 100 or less. `changesData` only changes what assistants are told, and input is checked for its shape, not trusted, so declare only actions that are safe for anyone to call repeatedly.
+   - Never ask for a secret. Text that asks for one (passwords, card numbers, one-time codes, API keys and the like, in any case and with look-alike letters) is refused, and action and field names may not contain `sitemills` or have `official`, `verified`, `system` or `admin` as a word.
+2. **Push and deploy to production** (`sitemills-cli push`, then `sitemills-cli deploy prod`). SiteMills checks the file when the project is built. Assistants reach only the live site, and the actions are read from the file deployed to PROD.
+3. **Turn it on.** The project's owner opens **Settings → AI assistants** (`https://sitemills.com/project/<projectId>/settings`), turns on **Let people use this site through AI assistants**, and chooses a daily call limit (1 to 100,000 calls a day, required). That approves the file deployed then.
+4. **Confirm the file after each deploy that changes it.** A changed `site-actions.json` deployed to PROD turns the actions off until the owner reviews it in **Settings → AI assistants** (**Changes waiting for review**) and confirms it.
+
+Every project's owner can offer site actions. Only the owner can turn them on, set the limit or confirm a change, and only in the browser: the CLI, the MCP connectors and the SiteMills agent can't. Each call costs the site 0.005 runtime credits plus the CPU time its handler uses, from the site's credits. Calls SiteMills refuses before they reach the site (invalid input, or the daily limit reached) cost nothing. People use the site by adding the SiteMills Sites connector and giving their assistant the site's address.
 
 ---
 
