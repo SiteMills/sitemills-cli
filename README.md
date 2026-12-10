@@ -608,6 +608,28 @@ Over 80,000 CC0 game art and sound assets for SiteMills projects — sprites, ti
   sitemills-cli game-assets blender-model remix_car.py --project my-game --input car=https://game-assets.sitemills.com/library/kenney/car-kit/.../race.glb --name crimson-kart --height 1.3 --auto-orient
   ```
 
+### Search Sites That Offer AI Actions
+
+- **sites search**: Search the live sites people can use through their AI assistants: sites listed publicly in the marketplace whose owners turned on **Let people use this site through AI assistants** and approved the deployed `site-actions.json`. It works with or without login, and the search is always sent without your login. Each result shows the site's name and summary (written by its owner, not by SiteMills), its host, address, owner, when it went live and its rating. The host (such as `luigis.sitemills.com`) is what the SiteMills Sites connector's `get_site_actions` and `call_site_action` take.
+  ```bash
+  sitemills-cli sites search "<query>" [--page <n>] [--page-size <n>] [--json]
+  sitemills-cli sites search "bakery delivery"
+  sitemills-cli sites search '"wedding cakes" -vegan sort:rating'
+  sitemills-cli sites search "creator:@maria sort:newest"
+  sitemills-cli sites search "tag:restaurants action:book_table"
+  ```
+  The query has at most 12 terms and 200 characters:
+  - **Words**: a site matching more of them, or matching them in its name, ranks higher. Case, accents and word forms are ignored (`book` finds "booking").
+  - **`"quoted phrases"`**: a site must contain the phrase. With a phrase, words only rank.
+  - **`creator:@handle`** (or `by:@handle`; the `@` is optional): sites by the creator with this public SiteMills handle. Never an email, and never matches sites whose creator chose to stay anonymous.
+  - **`action:name`**: sites offering an action with exactly that name.
+  - **`tag:name`** or **`tag:"real estate"`**: a marketplace tag. Case and separators are ignored.
+  - **`sort:relevance`**, **`sort:rating`** or **`sort:newest`**: the default is relevance with words or a phrase, newest without. `sort:relevance` needs words.
+  - **`-`** before a word, phrase or qualifier leaves out what matches: `-word`, `-"a phrase"`, `-creator:@x`, `-action:x`, `-tag:x`. Leaving out words needs a word or phrase to look for.
+  - Repeated `action:` and `tag:` must all match; `creator:` and `sort:` appear at most once. An unknown qualifier is refused.
+
+  Put the whole query in one argument, and wrap a query holding double quotes in single quotes. `--page` is 1 to 50 and `--page-size` 1 to 20 (default 10). When more sites match, the output ends with the command for the next page. A page can show fewer sites than `--page-size`, or none, when sites stopped qualifying since the search last saw them; the next-page command is still given. `--json` prints the response as JSON.
+
 ### Stripe Payments & In-Person POS Terminal
 
 - **payments-status**: Fetch Stripe Connect payouts and configuration status.
@@ -718,6 +740,8 @@ How the CLI stays current depends on how you installed it:
 - `--write <file>`: Write a kit's assets to this file as `GAME_ASSETS` (`game-assets kit`).
 - `--overwrite`: Let `--write` replace an existing file.
 - `--template <id>`: The starter game for `game create` (list them with `game templates`).
+- `--page <n>`: Page of results for `sites search` (1 to 50, default 1).
+- `--page-size <n>`: Sites per page for `sites search` (1 to 20, default 10).
 
 ### RTS game starter
 

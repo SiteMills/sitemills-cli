@@ -1,10 +1,10 @@
 # Site actions: letting AI assistants use a live site (`site-actions.json`)
 
-People can use a SiteMills site from their own AI assistant (ChatGPT, Claude, Gemini and others) when the site's owner allows it. The owner chooses what is offered: backend handlers declared as **actions** in `site-actions.json`, at the root of the project's code. Then the owner turns the feature on in the project's Settings. People add the **SiteMills Sites** connector (`https://sitemills.com/mcp/sites`) to their assistant. Through it, the assistant lists a site's actions with `get_site_actions` and runs one with `call_site_action`.
+People can use a SiteMills site from their own AI assistant (ChatGPT, Claude, Gemini and others) when the site's owner allows it. The owner chooses what is offered: backend handlers declared as **actions** in `site-actions.json`, at the root of the project's code. Then the owner turns the feature on in the project's Settings. People add the **SiteMills Sites** connector (`https://sitemills.com/mcp/sites`) to their assistant. Through it, the assistant finds sites with `search_sites`, lists a site's actions with `get_site_actions` and runs one with `call_site_action`.
 
 - Only declared actions can be called this way. Each call runs the action's handler on the **live (PROD) site**, never the Working Draft, DEV or STAGING.
 - Calls run **anonymously**: the handler sees a signed-out caller.
-- Any project's owner can turn it on. Searching for sites from an assistant isn't available yet, so people use a site by its address.
+- Any project's owner can turn it on. People's assistants find the site with `search_sites` only while the project is listed publicly in the marketplace, or are given its address (see [How people find the site](#how-people-find-the-site)).
 
 ## When the user asks for it
 
@@ -15,7 +15,7 @@ Requests like "let AI assistants use my site", "make my site usable from ChatGPT
 3. **Never ask for a secret** anywhere in the file: a password, PIN, card number, security or one-time code, API key, token, seed phrase or bank details. SiteMills refuses the file (see [Text that asks for secrets](#text-that-asks-for-secrets-is-refused)). That step stays on the site. For a payment, for example, the handler returns a checkout link for the person to open.
 4. **Test each handler as a signed-out caller**, with exactly the input an assistant would send. In a test file, call it with `backend.call('<handler>', input)` outside `withUser`.
 5. **Deploy to production.** Assistants only reach the live site, and the actions are read from the code deployed there. A new or changed file counts only once it is deployed to PROD. As for any production deploy, do it when the owner asks, or offer it.
-6. **Tell the owner to turn it on.** The owner opens the project's **Settings → AI assistants**, turns on **Let people use this site through AI assistants**, and chooses a daily call limit. Tell them what calls cost (see [Cost and limits](#cost-and-limits)). Tell them how people reach the site: they add the SiteMills Sites connector to their own assistant and give it the site's address. Give the owner the steps in [How people use the site](#how-people-use-the-site) to share.
+6. **Tell the owner to turn it on.** The owner opens the project's **Settings → AI assistants**, turns on **Let people use this site through AI assistants**, and chooses a daily call limit. Tell them what calls cost (see [Cost and limits](#cost-and-limits)). Tell them how people reach the site: they add the SiteMills Sites connector to their own assistant, then find the site with search (only while the project is listed publicly in the marketplace) or give it the site's address. Give the owner the steps in [How people use the site](#how-people-use-the-site) to share.
 7. **After any later change to the file, ask the owner to confirm it.** Turning it on approves the file deployed at that moment. A changed file deployed to production turns the actions off until the owner reviews it in **Settings → AI assistants**, which shows **Changes waiting for review**, and confirms. So after deploying a changed `site-actions.json`, tell the owner the actions are off until they confirm.
 
 **You can't turn it on or set the limit.** Only the project's owner can, in the browser. It can't be done through the agent, the CLI or an AI assistant's SiteMills connector. Never tell the owner it's live before they have turned it on. If the owner can't turn it on, the card in **Settings → AI assistants** says why: for example, nothing valid is deployed to production yet, or SiteMills has turned AI assistants' use of sites off for now.
@@ -177,9 +177,17 @@ Owners can share these steps with the people who will use the site. **SiteMills 
    - **Gemini (gemini.google.com):** **More → Customize → Connectors → + Custom**, paste the URL and leave the credentials blank.
    - **Other MCP clients:** the client must send OAuth's `resource` parameter (MCP protocol `2025-06-18` and later).
 2. **Sign in** with any SiteMills account and approve **SiteMills Sites**. It can't see, change or deploy their projects, data or account.
-3. **Give the assistant the site's address** (`<address>.sitemills.com` or its custom domain) and ask for what they need. The assistant lists the site's actions with `get_site_actions` and runs one with `call_site_action`. Searching for sites isn't available yet.
+3. **Ask the assistant to find the site, or give it the site's address** (`<address>.sitemills.com` or its custom domain), and ask for what they need. The assistant finds sites with `search_sites`, lists the site's actions with `get_site_actions` and runs one with `call_site_action`. Search finds a site only while it is listed publicly in the marketplace (see [How people find the site](#how-people-find-the-site)).
 
 Their SiteMills Sites sessions appear under **Settings → CLI Sessions**, where they can revoke them.
+
+## How people find the site
+
+- **By its address:** anyone can give their assistant the site's `<address>.sitemills.com` address or its custom domain, whether or not the project is listed in the marketplace.
+- **By search (`search_sites`):** the site can be found only while all of these hold: the project is listed publicly in the marketplace (PUBLIC), it isn't suspended, the owner's switch is on, and the `site-actions.json` deployed to production is the one the owner approved. A private or unlisted project is never found by search.
+- **What search matches:** the marketplace title (it ranks highest), tagline, tags and description, the file's `summary`, and each action's name and `description`. So a clear title, `summary` and action descriptions help people find the site. The site's creator is shown by public handle, or as "anonymous creator" when the owner chose to stay anonymous in the marketplace.
+- **Changes show up by themselves:** turning the switch on or off, approving a changed file, deploying to production, listing or unlisting the project and suspension all update search. Search also checks each result live before showing it.
+- **The query syntax** (words, `"quoted phrases"`, `creator:@handle`, `action:`, `tag:`, `sort:` and `-` to leave out) is in `DEVELOPER_API.md` section 14.
 
 ## Related docs
 
