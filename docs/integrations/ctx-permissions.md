@@ -10,6 +10,7 @@ Enforcement routing:
 
 - Platform request handling adds trusted project/user/session context and applies runtime credit/rate gates.
 - Handlers should call `ctx.permissions.check(...)` or `ctx.permissions.require(...)` to enforce authorization within their execution.
+- `check` (and its aliases `can` and `checkAccess`) resolves to a decision object, never a boolean: `{ allowed, subjectId, action, resource, matchedAssignmentId?, matchedRoleId?, matchedPermissionId? }`. The object is always truthy, so gate on `allowed` (`if (!decision.allowed)`), never on the result itself. `require` throws when access is denied and resolves to the same object when it is allowed. Each takes one object argument; `check(userId, 'admin')` throws.
 
 ## Key Rules
 
@@ -17,7 +18,8 @@ Enforcement routing:
 - Mutation methods (create/update/delete/bootstrap) require authenticated owner/admin runtime context.
 - Actor identity is derived from runtime context (`ctx.user.email` or `ctx.user.id`), not caller payload.
 - Resource strings passed to `ctx.permissions.*` are implicitly project-scoped by the platform. Simply pass relative paths (e.g., `leagues:summer-2026`, `leagues:*`, or `*`).
-- Action/resource wildcard matching uses `*`.
+- Action/resource wildcard matching uses `*`: it matches any run of characters, including none, and every other character matches itself.
+- Length limits, counting the project prefix the platform adds to a relative resource: a permission's `actionPattern` and `resourcePattern` and an assignment's `scopeResource` may be at most 512 characters; the `action` and `resource` of `check`/`can`/`require` at most 2048. Longer values are refused with `... must be at most N characters.`
 
 ## Methods
 
@@ -28,11 +30,15 @@ const permissions = await ctx.permissions.listPermissions();
 const roles = await ctx.permissions.listRoles();
 const assignments = await ctx.permissions.listAssignments({ subjectId: 'user_123' });
 
-const check = await ctx.permissions.check({
+// A decision object ({ allowed, ... }), always truthy: test allowed
+const { allowed } = await ctx.permissions.check({
     subjectId: 'user_123',
     action: 'read:league',
     resource: 'leagues:summer-2026'
 });
+if (!allowed) {
+    throw new Error('User cannot read this league.');
+}
 
 // Throws when denied
 await ctx.permissions.require({
@@ -156,6 +162,9 @@ export async function deleteLeague(ctx, { leagueId }) {
 
 - Use `ctx.permissions.check` or `ctx.permissions.require` inside backend handlers before protected operations.
 - Keep custom app user identifiers in `subjectId` (for example external auth user IDs).
+- In `assignRole`, `updateAssignment`, `listAssignments`, `check`, `can` and `require`, an email `subjectId` matches in any letter case and is stored lower-cased, so a role assigned to `Alice@Example.com` applies when `ctx.user.id` is `alice@example.com`. Any other identifier is kept and matched exactly, so `User_AbC` and `user_abc` stay two subjects. The website role APIs below (`grantWebsiteRole`, `updateWebsiteRole`, `assignSecurityRole`) lower-case every subject, email or not.
+- A `subjectId` can be at most 300 characters, not counting spaces at either end. A longer one is refused with `subjectId must be at most 300 characters.`
+- When a SiteMills account is deleted, every assignment whose `subjectId` is that account's email (in any letter case) is removed, on every project, branch and environment. Assignments keyed by other identifiers, and the site's own data, stay.
 - Keep resource strings relative (for example `articles:article-123`); the platform handles scoping under the hood.
 - Keep authorization logic centralized in platform permissions rather than ad-hoc per-handler role checks.
 - Use wildcard patterns intentionally (`read:*`, `manage:*`, etc.) and keep resource paths logical and stable.

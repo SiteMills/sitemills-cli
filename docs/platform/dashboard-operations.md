@@ -43,12 +43,14 @@ When a user asks how to perform a task that requires direct dashboard interactio
 | **Billing** | Upgrading/changing subscription tier | [`docs/sitemills-platform/ui-guides/billing-and-credits.md`](docs/sitemills-platform/ui-guides/billing-and-credits.md) |
 | **Billing** | Buying extra credit packs | [`docs/sitemills-platform/ui-guides/billing-and-credits.md`](docs/sitemills-platform/ui-guides/billing-and-credits.md) |
 | **Billing** | Configuring credit auto-topup | [`docs/sitemills-platform/ui-guides/billing-and-credits.md`](docs/sitemills-platform/ui-guides/billing-and-credits.md) |
+| **Billing** | Handing off project billing & Stripe setup to a client (`Share Client Billing Link` / `/portal/:projectId`) | [`docs/sitemills-platform/ui-guides/billing-and-credits.md`](docs/sitemills-platform/ui-guides/billing-and-credits.md) |
 | **Domains** | Purchasing new custom domains via Stripe | [`docs/sitemills-platform/ui-guides/custom-domains.md`](docs/sitemills-platform/ui-guides/custom-domains.md) |
 | **Domains** | Designating canonical primary domain | [`docs/sitemills-platform/ui-guides/custom-domains.md`](docs/sitemills-platform/ui-guides/custom-domains.md) |
 | **Data Management** | Exporting database collections to JSON/CSV | [`docs/sitemills-platform/ui-guides/data-management.md`](docs/sitemills-platform/ui-guides/data-management.md) |
 | **Data Management** | Clearing/wiping test data scopes | [`docs/sitemills-platform/ui-guides/data-management.md`](docs/sitemills-platform/ui-guides/data-management.md) |
 | **Settings** | Renaming a project (`Project Name`) | [`docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`](docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md) |
 | **Settings** | Changing a project's site address (`Site Address`) | [`docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`](docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md) |
+| **Settings** | Letting AI assistants use the live site, and its daily call limit (`AI assistants`) | [`docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`](docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md) |
 | **Support** | Contacting SiteMills support & viewing support cases (`/support`) | [`docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`](docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md) |
 | **Danger Zone** | Permanently deleting a project or user account | [`docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`](docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md) |
 | **Payments** | Stripe Connect KYC onboarding & banking setup | [`docs/sitemills-platform/ui-guides/stripe-payments-setup.md`](docs/sitemills-platform/ui-guides/stripe-payments-setup.md) |

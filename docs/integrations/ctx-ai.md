@@ -6,7 +6,8 @@ Platform behavior:
 - Requests are queued asynchronously, not executed inline in the handler.
 - Completed AI work invokes your callback handler route in the SiteMills Sandbox.
 - Retries are queue-driven and visible in the dashboard AI Workflows tab.
-- Runtime credits are charged from token usage + fixed infra surcharge.
+- Runtime credits are charged at 3× the model's token cost plus a fixed 0.05 credit infra surcharge.
+- `ctx.ai` requires a positive runtime credit balance (runtime grace overdraft does not cover AI calls).
 
 ## Methods
 
@@ -21,7 +22,7 @@ const result = await ctx.ai.enqueue({
         callbackRoute: 'handlers/ai_callbacks.onStatusDraftReady',
         callbackPayload: { incidentId: 'inc_123' },
         callbackContext: { attemptId: 'att_001' }, // optional: echoed back on callback
-        model: 'gemini-4-hydrogen',     // optional
+        model: 'gemini-3-flash-lite',   // optional, default (lowest cost; recommended for most tasks)
         enableGoogleSearch: true,       // optional, default false
         temperature: 0.7,               // optional, 0.0..2.0, default 0.5
         topP: 0.95,                     // optional, 0.0..1.0, default 0.95
@@ -107,14 +108,36 @@ export async function onIncidentSummaryReady(ctx, params) {
 ## Default model + supported models
 
 - If `model` is omitted (or blank), runtime defaults to `gemini-3-flash-lite`.
+- **Start with `gemini-3-flash-lite` by default.** It is fast, works on all plans (including Free), and costs a small fraction of the thinking/flagship models — ideal for extraction, classification, summarization, drafting, and routine chat.
 - Allowed explicit values:
-    - `gemini-4-hydrogen`
-    - `gemini-4-carbon`
-    - `gemini-4-neon`
-    - `gemini-3-pro`
-    - `gemini-3.8-flash` (still accepted; use `gemini-4-hydrogen` in new code)
-    - `gemini-4-argon` (still accepted: it runs on `gemini-4-neon` at Neon's rates; use `gemini-4-neon` in new code)
-    - `gemini-3-flash-lite`
+    - `gemini-3-flash-lite` *(default, lowest cost; only model allowed on Free tier)*
+    - `gemini-4-hydrogen` *(paid plans only; thinking model, defaults to `thinkingLevel: 'LOW'`)*
+    - `gemini-4-carbon` *(paid plans only; deeper reasoning model, defaults to `thinkingLevel: 'LOW'`)*
+    - `gemini-4-neon` *(paid plans only; frontier reasoning model, defaults to `thinkingLevel: 'LOW'`)*
+    - `gemini-3-pro` *(paid plans only; deep reasoning model)*
+    - `gemini-3.8-flash` *(paid plans only; still accepted, prefer `gemini-3-flash-lite` or `gemini-4-hydrogen` in new code)*
+    - `gemini-4-argon` *(paid plans only; legacy alias routed to `gemini-4-neon` at Neon's rates; use `gemini-4-neon` in new code)*
+
+## Optional Thinking Level (`thinkingLevel`)
+
+- For thinking models (`gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-neon`, `gemini-3-pro`, `gemini-3.8-flash`), pass optional `thinkingLevel: 'LOW' | 'MEDIUM' | 'HIGH'` (case-insensitive).
+- **Gemini 4 models default to `'LOW'`** when `thinkingLevel` is omitted so routine workflows do not burn large amounts of hidden thinking tokens. Only raise to `'MEDIUM'` or `'HIGH'` for complex multi-step reasoning where the extra latency and credit spend are justified.
+- Passing `thinkingLevel` on `gemini-3-flash-lite` is rejected with a validation error (400) because Flash-Lite is not a thinking model.
+
+```typescript
+await ctx.ai.oneShot({
+    model: 'gemini-4-hydrogen',
+    thinkingLevel: 'MEDIUM', // optional: 'LOW' (default for Gemini 4) | 'MEDIUM' | 'HIGH'
+    prompt: 'Analyze these financial statements and flag inconsistencies...',
+    callbackRoute: 'handlers/ai_callbacks.onAnalysisReady'
+});
+```
+
+## Billing, Free-tier limits, and runtime credits
+
+- **Credit rate**: Each completed `ctx.ai` call charges **3× the model's token cost** in runtime credits plus a fixed **0.05 credit** infra surcharge (`$0.0005`).
+- **No grace overdraft**: `ctx.ai` requires a positive runtime credit balance (`> 0` and at least the estimated minimum cost of the prompt). Runtime grace overdraft does not cover `ctx.ai` — enqueues fail with HTTP `402` (`FAILED_INSUFFICIENT_CREDITS`) when credits are exhausted, and queued workflows also stop before invoking the model if the balance runs out.
+- **Free tier limits**: Free projects may use `gemini-3-flash-lite` only (paid models fail with HTTP `403` `FAILED_MODEL_REQUIRES_PAID_PLAN`), up to **$0.25/UTC month** in actual model + infra spend (HTTP `402` `FAILED_FREE_AI_LIMIT_REACHED`), and at most **3 concurrent in-flight AI workflows** (HTTP `429` `FAILED_FREE_AI_CONCURRENCY_LIMIT`).
 
 ## Optional Google Search Grounding
 
@@ -252,7 +275,8 @@ When the model call succeeds, runtime invokes your callback route with payload:
     cost: {
         modelCostUsd: number,
         infraCostUsd: number,
-        totalCostUsd: number
+        totalCostUsd: number,
+        creditsSpent: number
     },
     callbackPayload?: any,
     callbackContext?: any
@@ -360,6 +384,7 @@ A call cut off by a platform restart is retried like a failed attempt, counting 
 - `callbackRoute` is required.
 - `workflowType` is required for `ctx.ai.enqueue`; `chat/oneShot/analyze` set it for you.
 - `enableGoogleSearch` must be a boolean when provided.
+- `thinkingLevel` must be `'LOW'`, `'MEDIUM'`, or `'HIGH'` when provided, and is only allowed on thinking models (rejected on `gemini-3-flash-lite`).
 - `temperature` must be between 0.0 and 2.0 when provided (default 0.5).
 - `topK` (deprecated, ignored by model) must be an integer between 1 and 100 when provided.
 - `topP` must be between 0.0 and 1.0 when provided (default 0.95).
@@ -377,6 +402,7 @@ The dashboard AI Workflows tab surfaces per-project workflow state including:
 
 ## Anti-patterns
 
+- ❌ Picking `gemini-4-hydrogen`, `gemini-4-carbon`, or `gemini-4-neon` (or `thinkingLevel: 'HIGH'`) for routine extraction, classification, or batch processing — start with `gemini-3-flash-lite` (the default) unless deep reasoning is genuinely needed.
 - ❌ Treating `ctx.ai.*` as synchronous request/response.
 - ❌ Returning AI completion data immediately from the enqueue handler.
 - ❌ Omitting callback route and expecting polling by default.

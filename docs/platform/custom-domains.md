@@ -1,7 +1,8 @@
 # Multiple domains for one project
 
-Open the project's **Custom Domains** panel. With an existing primary domain,
-choose **Add domain**:
+Open the project's **Domains** tab. The tab opens on the **Simple** view (enter a domain you own, confirm that existing records such as email are kept and DNSSEC is off, then switch the two nameservers at your registrar — SiteMills names your registrar and links to its nameserver instructions; registrars that do not allow custom nameservers use DNS records in **Advanced** instead). Switch to the **Advanced** view for external DNS records, additional domains, subdomains, and primary-domain switching (the tab remembers your last choice).
+
+In the **Advanced** view, with an existing primary domain, choose **Add domain**:
 
 - **Buy a new domain** opens search and checkout above the workspace. Search
   does not charge your account. Review availability and price before paying.
@@ -145,5 +146,5 @@ sitemills-cli domain dns delete PROJECT_ID rec_12345
 - **System Record Protection**: Records essential for SiteMills platform routing (the `www` website CNAME to `customers.sitemills.com`, root apex HTTPS redirect, and `_sitemills-challenge` tokens) are marked `isSystem: true`. The CLI and backend explicitly reject attempts to modify or delete these records.
 - **Type Whitelisting**: Supported record types are strictly validated: `A`, `AAAA`, `CNAME`, `TXT`, `MX`, `CAA`, `SRV`.
 - **Reserved Name Filtering**: Challenge records (`_sitemills-challenge*`, `_acme-challenge*`) and website root targets cannot be overwritten.
-- **Project Authorization**: All mutations require project write permissions and use Bearer tokens stored securely in `~/.sitemills/token` (file permission `0o600`). Tokens are never disclosed in command logs or error outputs.
+- **Project Authorization**: All mutations require project write permissions and use Bearer tokens stored securely in `~/.sitemills/token-https%3A%2F%2Fsitemills.com` (file permission `0o600`). Tokens are never disclosed in command logs or error outputs.
 - **Input Sanitization**: All URL parameters (`projectId`, `aliasDomain`, `recordId`) are strictly sanitized via URL encoding to prevent path traversal.

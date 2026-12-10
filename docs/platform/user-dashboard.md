@@ -157,6 +157,7 @@ Sections and capabilities:
 - `Team Members`: invite users, update member role, remove member (permission-gated).
 - `Share Project`: copy share link.
 - `Notifications`: notification preference toggles.
+- `AI Assistants`: the owner lets people use the live site from their AI assistants (the actions in `site-actions.json`, approved exactly as listed; a deploy that changes them waits for the owner's review) and sets the required daily call limit (owner only; shown for the sites selected for early testing, and wherever the setting is on so the owner can turn it off). See `docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md` section 9 and `docs/platform/site-actions.md`.
 - `Danger Zone`: delete project permanently.
 
 API key concept:
@@ -213,6 +214,23 @@ What users can see and do:
 - Buy extra build/runtime credits
 - Upgrade/downgrade subscription via checkout
 - View billing-side payment history for subscriptions and credit purchases
+
+#### Client Billing Handoff (`/portal/:projectId`)
+
+Builders and agencies can hand off subscription billing and storefront payment setup to a client without exposing developer workspace tools:
+
+1. Open **Billing** in the User Dashboard and click **Share Client Billing Link** (or **Send Upgrade Link** in the client-managed banner) to open the **Share Direct Billing Link** modal.
+2. **Select the agreed subscription plan** (defaults to the project's current paid plan, or **Ultra** when the project is on **Free**) and **authorize the client's email** with the `BILLING` role before sharing the link. Pre-authorizing the client's email ensures they land on the pending-invitation prompt and can proceed directly to checkout instead of hitting **Access Restricted**.
+3. Copy and send the direct checkout URL (`/portal/<projectId>?view=subscribe&tier=ultra`). After signing in and accepting the pending invite, the client stays on the preselected plan checkout seamlessly.
+
+**What `BILLING` contacts can do in `/portal/:projectId`:**
+- Subscribe, upgrade, downgrade, or cancel the project's hosting plan.
+- Purchase one-time credit top-ups, configure credit auto-topup with a monthly spend limit, and review payment history.
+- Connect their own Stripe Express merchant account under **Store Payments** and inspect storefront revenue and orders.
+- Check live site URL and custom domain status under **Domain & Brand**.
+
+**What is strictly hidden from `BILLING` contacts:**
+- The project developer dashboard (`/dashboard` header links, error/invite gate links, and profile menu links), source code, file editor, terminals, CLI/API docs links, logs, and AI builder prompts or terminology. The portal account menu exposes only profile info, theme toggle, and Log Out.
 
 ### Payments
 
