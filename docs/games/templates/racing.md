@@ -1,6 +1,6 @@
 # Starter game: Racing
 
-A kart race on a ring road: each player starts in their own kart on the grid, a countdown, three laps, places as it goes, and each player's best lap kept between visits. Each kart is a car of the engine's own (a VehicleSeat and four VehicleWheels under a race car model: suspension, grip, gears, Shift for the handbrake), held on the grid until GO, and the server counts laps by gates passed in order. The start of any racing or driving game.
+A kart race on a ring road: each player starts in their own kart on the grid, a countdown, three laps, places as it goes, and each player's best lap kept between visits. Each kart is a car of the engine's own (a VehicleSeat and four VehicleWheels under a race car model: suspension, grip, gears, Shift for the handbrake), held on the grid until GO, and the server counts laps by gates passed in order. It streams (each page gets the road near its kart), and its race runs on any track's gates and grid, so a longer track is only a new track. The start of any racing or driving game.
 
 Template `racing`, on SiteMills game framework 1.0 (release 1.0.0). [The Games Guide](../../GAMES_GUIDE.md) says how to make it your game.
 
@@ -200,7 +200,8 @@ export const client: ClientScript = ({ player, Workspace, ReplicatedStorage, Run
     else if (phase !== "Racing") lapClock = 0
     sinceGo = phase === "Racing" ? sinceGo + dt : phase === "Countdown" ? 0 : 99
     const best = player.GetAttribute("Best") as number | undefined
-    const karts = CollectionService.GetTagged("Kart").length
+    // How many are racing is the server's to say (with instance streaming, a kart far away isn't on this page).
+    const karts = (Workspace.GetAttribute("Racers") as number | undefined) ?? 1
     text("Lap", `Lap ${Math.min(lap + 1, LAPS)}/${LAPS}`)
     text("Time", `Time ${lapClock.toFixed(1)}`)
     text("Best", best === undefined ? "Best -" : `Best ${best.toFixed(2)}`)
@@ -232,8 +233,10 @@ export const client: ClientScript = ({ player, Workspace, ReplicatedStorage, Run
 // - Each kart is a car of the engine's own (a VehicleSeat and four VehicleWheels): suspension, grip, gears, brakes,
 //   driven by its driver's page at once, with no script. Shift is the handbrake (the client script binds it).
 // - Karts are anchored on the grid until GO, so nobody jumps the start.
-// - The server decides what counts. A lap is the four gates round the road in order, and no quicker than MIN_LAP.
-// - Rounds: waiting, the grid and a countdown, the race (LAPS laps, or RACE_SECONDS at most), the results, and again.
+// - The server decides what counts. A lap is the gates round the road in order, each passed from behind it, and no
+//   quicker than the track's minLap. The pages are told the lap, the place and how many are racing (attributes).
+// - Rounds: waiting, the grid and a countdown, the race (LAPS laps, or the track's raceSeconds at most), the results, and again.
+// - The track is one function (ringTrack) and the race another (race), which works on any track's gates and grid.
 import {
   CFrame,
   Color3,
@@ -322,43 +325,63 @@ const WHEELS = [
 const ROAD_TOP = 0.2
 const WAIT_SECONDS = 4
 const COUNT_SECONDS = 3
-const RACE_SECONDS = 180
 const RESULT_SECONDS = 6
-/** No lap is quicker than this (a kart that got round faster didn't go round). */
-const MIN_LAP = 6
 /** The road is a ring between an outer wall and an island: its outer edge's half sizes, and its width. */
 const OUTER = { x: 150, z: 100 }
 const ROAD = 36
 /** The middle of each side of the road. Karts go along +X on the near side (z = MID.z), then round to the left. */
 const MID = { x: OUTER.x - ROAD / 2, z: OUTER.z - ROAD / 2 }
 const COLOURS = [Color3.fromRGB(220, 60, 60), Color3.fromRGB(70, 180, 90), Color3.fromRGB(240, 140, 50), Color3.fromRGB(235, 238, 244), Color3.fromRGB(220, 60, 60), Color3.fromRGB(70, 180, 90)]
-/** Where each kart starts: behind the line, two abreast. */
-const GRID = [0, 1, 2, 3, 4, 5].map((i) => new Vector3(-14 - Math.floor(i / 2) * 12, 0, MID.z + (i % 2 === 0 ? -8 : 8)))
-/** The gates, in the order a lap passes them (the first is the line), each with the way karts cross it. */
-const GATES = [
-  { at: new Vector3(0, 0, MID.z), along: new Vector3(1, 0, 0) },
-  { at: new Vector3(MID.x, 0, 0), along: new Vector3(0, 0, -1) },
-  { at: new Vector3(0, 0, -MID.z), along: new Vector3(-1, 0, 0) },
-  { at: new Vector3(-MID.x, 0, 0), along: new Vector3(0, 0, 1) },
-]
 
-type Racer = { player: Player; slot: number; kart: Model; lap: number; next: number; lapStart: number; finished: number | undefined; resetAt: number }
+/** A place on the road (on its top), and the way karts go there. */
+export type Spot = { at: Vector3; along: Vector3 }
+/** What the race needs to know of a track. For another track (a longer one), build it and give `race` these. */
+export type Track = {
+  /** The gates, in the order a lap passes them (the first is the line), each with the way karts cross it. */
+  gates: Spot[]
+  /** Where each kart starts (up to six): behind the line. */
+  grid: Spot[]
+  /** How wide the road is: a gate reaches across it. */
+  width: number
+  /** A race ends after this long, whoever hasn't finished. */
+  raceSeconds: number
+  /** No lap is quicker than this (a kart that got round faster didn't go round). */
+  minLap: number
+}
+/** What a place script is given (the services, and task). */
+type Env = EnginePlace extends (env: infer E) => unknown ? E : never
 
-export const place: EnginePlace = ({ Workspace, Players, Lighting, ReplicatedStorage, StarterGui, CollectionService, DataStoreService, task }) => {
+/** How far along the road from a gate, and how far past the road's edge, a kart still counts as at that gate. */
+const GATE_REACH = 100
+const GATE_BESIDE = 4
+
+type Racer = { player: Player; slot: number; kart: Model; lap: number; next: number; behind: boolean; lapStart: number; finished: number | undefined; resetAt: number }
+
+/** An anchored block. */
+const block = (parent: Instance, name: string, size: Vector3, at: Vector3 | CFrame, color: Color3, material = Enum.Material.SmoothPlastic) => {
+  const p = new Instance("Part")
+  p.Name = name
+  p.Anchored = true
+  p.Size = size
+  if (at instanceof CFrame) p.CFrame = at
+  else p.Position = at
+  p.Color = color
+  p.Material = material
+  p.Parent = parent
+  return p
+}
+/** A frame at a spot whose X axis is the way karts go there (and whose Z is across the road). */
+const across = (spot: Spot, up = 0, ahead = 0) => {
+  const at = spot.at.add(spot.along.mul(ahead)).add(new Vector3(0, up, 0))
+  return CFrame.lookAt(at, at.add(new Vector3(spot.along.Z, 0, -spot.along.X)))
+}
+
+/** The template's track: a ring road round an island. It builds the road and what's beside it, and says where the gates and the grid are. */
+const ringTrack = ({ Workspace, Lighting }: Env): Track => {
   Lighting.ClockTime = 16.8
   new Instance("Sky", Lighting)
 
-  const part = (name: string, size: Vector3, at: Vector3, color: Color3, material = Enum.Material.SmoothPlastic, parent: Instance = Workspace) => {
-    const p = new Instance("Part")
-    p.Name = name
-    p.Anchored = true
-    p.Size = size
-    p.Position = at
-    p.Color = color
-    p.Material = material
-    p.Parent = parent
-    return p
-  }
+  const part = (name: string, size: Vector3, at: Vector3, color: Color3, material = Enum.Material.SmoothPlastic) => block(Workspace, name, size, at, color, material)
   const trackside = (name: string, meshId: string, size: Vector3, cf: CFrame) => {
     const m = new Instance("MeshPart")
     m.Name = name
@@ -409,6 +432,37 @@ export const place: EnginePlace = ({ Workspace, Players, Lighting, ReplicatedSto
     trackside("InfieldTree", TRACK_TREE_URL, new Vector3(5, 18.5, 5.5), new CFrame(tx, 11, tz))
   }
 
+  return {
+    // The first gate is the line; the rest are the middle of each side, in the order karts pass them.
+    gates: [
+      { at: new Vector3(0, ROAD_TOP, MID.z), along: new Vector3(1, 0, 0) },
+      { at: new Vector3(MID.x, ROAD_TOP, 0), along: new Vector3(0, 0, -1) },
+      { at: new Vector3(0, ROAD_TOP, -MID.z), along: new Vector3(-1, 0, 0) },
+      { at: new Vector3(-MID.x, ROAD_TOP, 0), along: new Vector3(0, 0, 1) },
+    ],
+    // Behind the line, two abreast.
+    grid: [0, 1, 2, 3, 4, 5].map((i) => ({ at: new Vector3(-14 - Math.floor(i / 2) * 12, ROAD_TOP, MID.z + (i % 2 === 0 ? -8 : 8)), along: new Vector3(1, 0, 0) })),
+    width: ROAD,
+    raceSeconds: 180,
+    minLap: 6,
+  }
+}
+
+export const place: EnginePlace = (env) => {
+  // Instance streaming: each page gets what's within the radius of its kart, more as it drives, so a longer track
+  // (more road, more beside it) costs a page no more than this one. On this ring nothing changes for a player: all of
+  // it is within 512 studs of anywhere on the road. The radius is how far ahead a driver sees road on a longer track
+  // (docs/vehicles.md, "A long track").
+  env.Workspace.StreamingEnabled = true
+  env.Workspace.StreamingTargetRadius = 512
+  race(env, ringTrack(env))
+}
+
+/** The race, on any track: karts, the grid and the countdown, laps by gates, places, "Back on track", the board and the HUD. */
+export const race = ({ Workspace, Players, ReplicatedStorage, StarterGui, CollectionService, DataStoreService, RunService, task }: Env, track: Track) => {
+  const GATES = track.gates
+  const part = (name: string, size: Vector3, at: Vector3 | CFrame, color: Color3, material = Enum.Material.SmoothPlastic) => block(Workspace, name, size, at, color, material)
+
   // The round: its phase and the countdown are attributes on Workspace, for every page's HUD.
   let phase = "Waiting"
   const setPhase = (next: string) => {
@@ -419,7 +473,9 @@ export const place: EnginePlace = ({ Workspace, Players, Lighting, ReplicatedSto
   Workspace.SetAttribute("Count", 0)
   const now = () => Workspace.DistributedGameTime
   const racers = new Map<Player, Racer>()
-  const byKart = new Map<Model, Racer>()
+  // How many are racing, for every page's HUD: a page may not have every kart (with instance streaming a kart far
+  // round a long track isn't on it), so it can't count them itself.
+  Workspace.SetAttribute("Racers", 0)
   const seconds = (t: number) => t.toFixed(2)
 
   // Each player's best lap, in hundredths of a second (an ordered store, so it can be a leaderboard), and wins here.
@@ -428,8 +484,8 @@ export const place: EnginePlace = ({ Workspace, Players, Lighting, ReplicatedSto
   let lastRace: string[] = []
 
   // The board on a gantry over the road, just past the line, facing the grid: the lap record, and the last race's finish.
-  const board = part("Board", new Vector3(0.6, 6, ROAD - 2), new Vector3(34, 12, MID.z), Color3.fromRGB(24, 26, 34), Enum.Material.Metal)
-  for (const side of [-1, 1]) part("Post", new Vector3(1.2, 15, 1.2), new Vector3(34, 7.5, MID.z + side * (ROAD / 2 - 0.6)), Color3.fromRGB(90, 94, 104), Enum.Material.Metal)
+  const board = part("Board", new Vector3(0.6, 6, track.width - 2), across(GATES[0], 11.8, 34), Color3.fromRGB(24, 26, 34), Enum.Material.Metal)
+  for (const side of [-1, 1]) part("Post", new Vector3(1.2, 15, 1.2), across(GATES[0], 7.3, 34).mul(new CFrame(0, 0, side * (track.width / 2 - 0.6))), Color3.fromRGB(90, 94, 104), Enum.Material.Metal)
   const screen = new Instance("SurfaceGui", board)
   screen.Face = Enum.NormalId.Left
   screen.CanvasSize = new Vector2(850, 150)
@@ -467,7 +523,12 @@ export const place: EnginePlace = ({ Workspace, Players, Lighting, ReplicatedSto
 
   // Karts ---------------------------------------------------------------------------------------------------------------
 
-  const gridCFrame = (slot: number) => CFrame.lookAt(new Vector3(GRID[slot].X, ROAD_TOP + RIDE, GRID[slot].Z), new Vector3(GRID[slot].X + 1, ROAD_TOP + RIDE, GRID[slot].Z))
+  /** A kart's frame at a spot: on the road there, facing the way karts go. */
+  const kartAt = (spot: Spot) => {
+    const at = spot.at.add(new Vector3(0, RIDE, 0))
+    return CFrame.lookAt(at, at.add(spot.along))
+  }
+  const gridCFrame = (slot: number) => kartAt(track.grid[slot])
   /** A race car: an invisible chassis, a seat, four invisible wheels that carry it, and a 3D race car model welded on. */
   const makeKart = (player: Player, slot: number) => {
     const kart = new Instance("Model")
@@ -556,11 +617,11 @@ export const place: EnginePlace = ({ Workspace, Players, Lighting, ReplicatedSto
     new Instance("IntValue", stats).Name = "Wins"
     stats.Parent = player
     const taken = new Set([...racers.values()].map((r) => r.slot))
-    const slot = [0, 1, 2, 3, 4, 5].find((s) => !taken.has(s))
+    const slot = track.grid.map((_, s) => s).find((s) => !taken.has(s))
     if (slot === undefined) return
-    const racer: Racer = { player, slot, kart: makeKart(player, slot), lap: 0, next: 1, lapStart: now(), finished: undefined, resetAt: -9 }
+    const racer: Racer = { player, slot, kart: makeKart(player, slot), lap: 0, next: 1, behind: false, lapStart: now(), finished: undefined, resetAt: -9 }
     racers.set(player, racer)
-    byKart.set(racer.kart, racer)
+    Workspace.SetAttribute("Racers", racers.size)
     player.SetAttribute("Lap", 0)
     player.SetAttribute("Place", racers.size)
     player.CharacterAdded.Connect(() => task.delay(0.3, () => racers.get(player) === racer && seatIn(racer)))
@@ -572,7 +633,7 @@ export const place: EnginePlace = ({ Workspace, Players, Lighting, ReplicatedSto
     const racer = racers.get(player)
     if (!racer) return
     racers.delete(player)
-    byKart.delete(racer.kart)
+    Workspace.SetAttribute("Racers", racers.size)
     racer.kart.Destroy()
   })
 
@@ -585,7 +646,7 @@ export const place: EnginePlace = ({ Workspace, Players, Lighting, ReplicatedSto
   }
   const lapDone = async (racer: Racer) => {
     const time = now() - racer.lapStart
-    if (time < MIN_LAP) return
+    if (time < track.minLap) return
     racer.lap += 1
     racer.lapStart = now()
     racer.player.SetAttribute("Lap", racer.lap)
@@ -601,19 +662,25 @@ export const place: EnginePlace = ({ Workspace, Players, Lighting, ReplicatedSto
       await bestLaps.SetAsync(String(racer.player.UserId), Math.round(time * 100))
     }
   }
-  GATES.forEach((gate, index) => {
-    const across = Math.abs(gate.along.X) > 0 ? new Vector3(12, 8, ROAD) : new Vector3(ROAD, 8, 12)
-    const trigger = part(`Gate${index}`, across, new Vector3(gate.at.X, 4, gate.at.Z), Color3.fromRGB(255, 255, 255))
-    trigger.Transparency = 1
-    trigger.CanCollide = false
-    trigger.CanQuery = false
-    trigger.Touched.Connect((hit) => {
-      const kart = hit.FindFirstAncestorOfClass("Model")
-      const racer = kart ? byKart.get(kart) : undefined
-      if (!racer || phase !== "Racing" || racer.finished !== undefined || racer.next !== index) return
-      racer.next = (index + 1) % GATES.length
-      if (index === 0) void lapDone(racer)
-    })
+  // A kart passes its next gate when it goes from behind the gate to past it, on the road there. The server works it
+  // out every tick from where the kart is, so no kart is too fast for it (a thin trigger part's Touched misses a kart
+  // that crosses it between two ticks), and a gate is no part: no page has to have it.
+  RunService.Heartbeat.Connect(() => {
+    if (phase !== "Racing") return
+    for (const racer of racers.values()) {
+      if (racer.finished !== undefined) continue
+      const gate = GATES[racer.next]
+      const to = (racer.kart.PrimaryPart as BasePart).Position.sub(gate.at)
+      const ahead = to.X * gate.along.X + to.Z * gate.along.Z
+      const beside = Math.abs(to.X * gate.along.Z - to.Z * gate.along.X)
+      const near = Math.abs(ahead) < GATE_REACH && beside < track.width / 2 + GATE_BESIDE && Math.abs(to.Y) < 12
+      if (near && ahead >= 0 && racer.behind) {
+        racer.behind = false
+        racer.next = (racer.next + 1) % GATES.length
+        // The gate it passed was the line: a lap.
+        if (racer.next === 1 % GATES.length) void lapDone(racer)
+      } else racer.behind = near && ahead < 0
+    }
   })
 
   // "Back on track": the kart goes to the last gate it passed, facing the way of the road.
@@ -624,9 +691,7 @@ export const place: EnginePlace = ({ Workspace, Players, Lighting, ReplicatedSto
     const racer = racers.get(player)
     if (!racer || phase !== "Racing" || now() - racer.resetAt < 2) return
     racer.resetAt = now()
-    const gate = GATES[(racer.next + GATES.length - 1) % GATES.length]
-    const at = new Vector3(gate.at.X, ROAD_TOP + RIDE, gate.at.Z)
-    putKart(racer, CFrame.lookAt(at, at.add(gate.along)))
+    putKart(racer, kartAt(GATES[(racer.next + GATES.length - 1) % GATES.length]))
   })
 
   // The round ---------------------------------------------------------------------------------------------------------
@@ -670,11 +735,12 @@ export const place: EnginePlace = ({ Workspace, Players, Lighting, ReplicatedSto
       for (const racer of racers.values()) {
         racer.lap = 0
         racer.next = 1
+        racer.behind = false
         racer.lapStart = raceStart
       }
       hold(false)
       setPhase("Racing")
-      while (now() - raceStart < RACE_SECONDS && racers.size > 0 && [...racers.values()].some((r) => r.finished === undefined)) {
+      while (now() - raceStart < track.raceSeconds && racers.size > 0 && [...racers.values()].some((r) => r.finished === undefined)) {
         places().forEach((racer, i) => racer.player.SetAttribute("Place", i + 1))
         await task.wait(0.25)
       }

@@ -1,6 +1,6 @@
 # Starter game: Open world
 
-A town to walk and drive around: coins to collect (kept between visits), a car anyone can drive, a shop with a prompt that sells speed, townsfolk walking between places, and a lake to swim in.
+A town to walk and drive around: coins to collect (kept between visits), a car anyone can drive, a shop with a prompt that sells speed, townsfolk walking between places, a lake to swim in, and a country road to a windmill on a hill, with signposts to travel between them. It streams (each page gets what's near its player): the start of any big map.
 
 Template `world`, on SiteMills game framework 1.0 (release 1.0.0). [The Games Guide](../../GAMES_GUIDE.md) says how to make it your game.
 
@@ -126,15 +126,79 @@ The engine isn't on this page: `sitemills.json` pins game framework 1.0, and the
 ### `server/game/client.ts`
 
 ```ts
-// The game's client script (Roblox's LocalScripts): it runs in each player's page once their player is known. Here it
-// keeps the HUD's coin count up to date (the HUD is copied afresh from StarterGui each time the character spawns).
-import type { ClientScript, IntValue, TextLabel } from "../framework/index"
+// The game's client script (Roblox's LocalScripts): it runs in each player's page once their player is known. It keeps
+// the HUD's coin count up to date (the HUD is copied afresh from StarterGui each time the character spawns), spins the
+// coins, turns the windmill's sails, puts spray on the fountain and plants the trees along the country road: things each
+// page makes for itself.
+//
+// The town streams (docs/streaming.md): a part in Workspace is on this page only while it's near the player, so this
+// script finds parts as they come instead of assuming they're there.
+import { CFrame, Color3, ColorSequence, Instance, NumberRange, NumberSequence, Scenery, Vector2, Vector3 } from "../framework/index"
+import type { BasePart, ClientScript, IntValue, TextLabel } from "../framework/index"
 
-export const client: ClientScript = ({ player, RunService }) => {
-  RunService.RenderStepped.Connect(() => {
+const ROADSIDE_TREE_URL = "https://game-assets.sitemills.com/library/kenney/city-kit-suburban/61b19bfc1b12/Models/GLB-format/tree-large.glb"
+
+export const client: ClientScript = ({ player, Workspace, RunService, CollectionService }) => {
+  // Coins come and go as the player moves: CollectionService says when one arrives (and lists those already here) and
+  // when one goes (streamed out, or collected).
+  const coins = new Set<BasePart>()
+  for (const coin of CollectionService.GetTagged("Coin")) coins.add(coin as BasePart)
+  CollectionService.GetInstanceAddedSignal("Coin").Connect((coin) => coins.add(coin as BasePart))
+  CollectionService.GetInstanceRemovedSignal("Coin").Connect((coin) => coins.delete(coin as BasePart))
+
+  // The windmill is Persistent: every page always has it, however far, once PersistentLoaded says they've come.
+  let sails: BasePart | undefined
+  void Workspace.PersistentLoaded.Wait().then(() => (sails = Workspace.FindFirstChild("Windmill")?.FindFirstChild("Sails") as BasePart | undefined))
+
+  // Anything else in Workspace may not have come yet: WaitForChild with a timeout, and check what it gives.
+  void Workspace.WaitForChild("TownFountain", 10).then((fountain) => {
+    if (!fountain) return
+    const spray = new Instance("ParticleEmitter")
+    spray.Color = new ColorSequence(Color3.fromRGB(200, 230, 255))
+    spray.Size = new NumberSequence(0.35, 0.1)
+    spray.Transparency = new NumberSequence(0.2, 1)
+    spray.Lifetime = new NumberRange(0.8, 1.2)
+    spray.Speed = new NumberRange(9, 12)
+    spray.SpreadAngle = new Vector2(12, 12)
+    spray.Acceleration = new Vector3(0, -24, 0)
+    spray.Rate = 60
+    spray.Parent = fountain
+  })
+
+  // The trees along the country road are decoration this page builds, 64 studs of road at a time, only near the player
+  // (Scenery): the same trees each time a stretch comes back, from cell.random().
+  const roadside = new Instance("Folder")
+  roadside.Name = "Roadside"
+  roadside.Parent = Workspace
+  Scenery.grid({
+    parent: roadside,
+    size: 64,
+    radius: 256,
+    bounds: { min: new Vector3(200, 0, -32), max: new Vector3(900, 0, 32) },
+    // Two rows of cells, one each side of the road (z below 0, and above): each cell plants two trees on its side.
+    build: (cell) => {
+      const side = cell.z < 0 ? -1 : 1
+      for (let i = 0; i < 2; i++) {
+        const tree = new Instance("MeshPart")
+        tree.Name = "RoadsideTree"
+        tree.MeshId = ROADSIDE_TREE_URL
+        tree.Anchored = true
+        tree.CanCollide = false
+        tree.Size = new Vector3(4.5, 15.5, 4.9).mul(0.8 + cell.random() * 0.5)
+        const x = cell.min.X + cell.random() * 64
+        const z = side * (17 + cell.random() * 12)
+        tree.CFrame = new CFrame(x, tree.Size.Y / 2, z).mul(CFrame.Angles(0, cell.random() * Math.PI * 2, 0))
+        tree.Parent = cell.folder
+      }
+    },
+  })
+
+  RunService.RenderStepped.Connect((dt) => {
     const label = player.PlayerGui?.FindFirstChild("Hud")?.FindFirstChild("Coins") as TextLabel | undefined
-    const coins = player.FindFirstChild("leaderstats")?.FindFirstChild("Coins") as IntValue | undefined
-    if (label) label.Text = `Coins: ${coins?.Value ?? 0}`
+    const count = player.FindFirstChild("leaderstats")?.FindFirstChild("Coins") as IntValue | undefined
+    if (label) label.Text = `Coins: ${count?.Value ?? 0}`
+    for (const coin of coins) coin.CFrame = coin.CFrame.mul(CFrame.Angles(0, dt * 2, 0))
+    if (sails) sails.CFrame = sails.CFrame.mul(CFrame.Angles(dt * 0.6, 0, 0))
   })
 }
 ```
@@ -145,7 +209,11 @@ export const client: ClientScript = ({ player, RunService }) => {
 // Open world: a sunlit town to walk and drive around. Coins to collect (kept between visits in a DataStore), a sports
 // car anyone can drive (a car of the engine's own: a VehicleSeat and four VehicleWheels), a market stall with a
 // ProximityPrompt that sells speed, townsfolk walking between places along paths (PathfindingService), and a lake of
-// terrain water to swim in, with a sandy beach (swimming is the Humanoid's own: nothing here makes it).
+// terrain water to swim in, with a sandy beach (swimming is the Humanoid's own: nothing here makes it). A country road
+// leads 700 studs east to Lookout Hill and its windmill, and signposts travel between the two.
+//
+// It streams (docs/streaming.md): each page gets the world round its player, so the hill arrives as a player goes
+// there and the town goes once they're far. The windmill is Persistent, a landmark every page always has.
 import {
   CFrame,
   Color3,
@@ -173,6 +241,9 @@ const FOUNTAIN_URL = "https://game-assets.sitemills.com/library/kenney/fantasy-t
 const SPORTS_CAR_URL = "https://game-assets.sitemills.com/library/kenney/car-kit/13fdbc4bf754/Models/GLB-format/sedan-sports.glb"
 const PARK_TREE_URL = "https://game-assets.sitemills.com/library/kenney/city-kit-suburban/61b19bfc1b12/Models/GLB-format/tree-large.glb"
 const STREET_LIGHT_URL = "https://game-assets.sitemills.com/library/kenney/city-kit-roads/b142988f78f7/Models/GLB-format/light-curved.glb"
+const WINDMILL_TOWER_URL = "https://game-assets.sitemills.com/library/kenney/pirate-kit/ed92bf3db0dc/Models/GLB-format/tower-complete-large.glb"
+const WINDMILL_SAILS_URL = "https://game-assets.sitemills.com/library/kenney/fantasy-town-kit/d842ff2cf531/Models/GLB-format/windmill.glb"
+const SIGNPOST_URL = "https://game-assets.sitemills.com/library/kenney/fantasy-town-kit/d842ff2cf531/Models/GLB-format/pillar-wood.glb"
 const COIN_URL = "https://game-assets.sitemills.com/library/quaternius/ultimate-platformer-pack/9de203bd37df/Powerups-and-Pickups/glTF/Coin.glb"
 const COIN_SOUND_URL = "https://game-assets.sitemills.com/library/kenney/rpg-audio/367ea9e4cb91/Audio/handleCoins.ogg"
 const BUY_SOUND_URL = "https://game-assets.sitemills.com/library/kenney/digital-audio/d5e67cad8eea/Audio/powerUp2.ogg"
@@ -193,6 +264,7 @@ export const shell: GameShellConfig = {
     "Walk with WASD or the thumbstick to collect gold coins saved across visits.",
     "Visit the red market stall with 10 coins for a speed boost, or hop into the sports car's driver seat to cruise the avenues.",
     "Swim in the lake past the houses: walk in from the beach, hold Space (A) to swim up, and jump at the edge to climb out.",
+    "Take the country road east to Lookout Hill's windmill, or travel there at the signpost by the square.",
   ],
   controls: [
     { keys: "WASD", action: "Walk / Drive", gamepad: "Thumbstick1 (ButtonR2 / ButtonL2 drive)" },
@@ -206,17 +278,26 @@ export const shell: GameShellConfig = {
   minimap: { range: 160, players: "all" },
 }
 
+/** Where travellers arrive: by the signpost in town, and on Lookout Hill. */
+export const TOWN_STOP = new Vector3(30, 3, 8)
+export const HILL_STOP = new Vector3(946, 3, 8)
+
 export const place: EnginePlace = ({
   Workspace,
   Lighting,
   Players,
   StarterPlayer,
   StarterGui,
-  RunService,
   DataStoreService,
   PathfindingService,
   task,
 }) => {
+  // Instance streaming: each page gets what's within 512 studs of its player (the whole town, from anywhere in it), and
+  // more as they go. Set before any player joins. A map more than about 1,000 studs across, or with more than about
+  // 5,000 parts, should stream.
+  Workspace.StreamingEnabled = true
+  Workspace.StreamingTargetRadius = 512
+
   Lighting.ClockTime = 15.5
   new Instance("Sky", Lighting)
 
@@ -297,6 +378,53 @@ export const place: EnginePlace = ({
     meshProp("StreetLamp", STREET_LIGHT_URL, new Vector3(1, 12.2, 4.1), new CFrame(lx, 6.1, lz).mul(CFrame.Angles(0, yaw, 0)), false)
   }
 
+  // The country road east to Lookout Hill: 700 studs of road through a meadow, to a round hill with a windmill.
+  part("Meadow", new Vector3(700, 2, 64), new Vector3(550, -1, 0), grass, Enum.Material.Grass)
+  part("CountryRoad", new Vector3(700, 0.2, 24), new Vector3(550, 0.1, 0), Color3.fromRGB(64, 66, 72), Enum.Material.Asphalt)
+  const hill = part("LookoutHill", new Vector3(4, 150, 150), new Vector3(970, -2, 0), grass, Enum.Material.Grass)
+  hill.Shape = Enum.PartType.Cylinder
+  hill.CFrame = new CFrame(970, -2, 0).mul(CFrame.Angles(0, 0, Math.PI / 2))
+  // The windmill: a landmark seen from afar, so it's Persistent (every page always has it, however far). Its sails turn
+  // on each page (client.ts).
+  const windmill = new Instance("Model")
+  windmill.Name = "Windmill"
+  windmill.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+  const tower = new Instance("MeshPart")
+  tower.Name = "Tower"
+  tower.MeshId = WINDMILL_TOWER_URL
+  tower.Anchored = true
+  tower.Size = new Vector3(14, 40, 14)
+  tower.CFrame = new CFrame(990, 20, 0)
+  tower.Parent = windmill
+  const sails = new Instance("MeshPart")
+  sails.Name = "Sails"
+  sails.MeshId = WINDMILL_SAILS_URL
+  sails.Anchored = true
+  sails.CanCollide = false
+  sails.CanQuery = false
+  sails.CanTouch = false
+  sails.Size = new Vector3(4, 30, 30)
+  sails.CFrame = new CFrame(982, 30, 0)
+  sails.Parent = windmill
+  windmill.Parent = Workspace
+
+  // Signposts: travel between the town and the hill. The destination is sent to the player's page first
+  // (RequestStreamAroundAsync), so they don't arrive in an empty world.
+  const signpost = (name: string, at: Vector3, label: string, to: Vector3) => {
+    meshProp(`${name}Post`, SIGNPOST_URL, new Vector3(1, 7, 1), new CFrame(at.X, 3.5, at.Z), false)
+    const post = part(name, new Vector3(3, 6, 3), new Vector3(at.X, 3, at.Z), Color3.fromRGB(145, 98, 62))
+    post.Transparency = 1
+    const travel = new Instance("ProximityPrompt", post)
+    travel.ActionText = "Travel"
+    travel.ObjectText = label
+    travel.Triggered.Connect(async (player) => {
+      await player.RequestStreamAroundAsync(to, 5)
+      player.Character?.PivotTo(new CFrame(to))
+    })
+  }
+  signpost("ToTheHill", new Vector3(30, 0, 14), "Lookout Hill", HILL_STOP)
+  signpost("ToTheTown", new Vector3(946, 0, 14), "Town square", TOWN_STOP)
+
   const spawn = new Instance("SpawnLocation")
   spawn.Size = new Vector3(10, 0.6, 10)
   spawn.Position = new Vector3(-20, 0.3, -20)
@@ -325,7 +453,7 @@ export const place: EnginePlace = ({
     const coins = player.FindFirstChild("leaderstats")?.FindFirstChild("Coins") as IntValue | undefined
     if (coins) void saves.SetAsync(String(player.UserId), coins.Value)
   })
-  const spinning = new Set<BasePart>()
+  // Each coin is tagged "Coin": every page spins its coins (client.ts), so the server only places them.
   const coinAt = (at: Vector3) => {
     const coin = new Instance("MeshPart")
     coin.Name = "Coin"
@@ -334,8 +462,8 @@ export const place: EnginePlace = ({
     coin.CanCollide = false
     coin.Size = new Vector3(2.8, 2.8, 1.2)
     coin.CFrame = new CFrame(at.X, at.Y, at.Z)
+    coin.AddTag("Coin")
     coin.Parent = Workspace
-    spinning.add(coin)
     coin.Touched.Connect((hit) => {
       const player = Players.GetPlayerFromCharacter(hit.Parent)
       const coins = player?.FindFirstChild("leaderstats")?.FindFirstChild("Coins") as IntValue | undefined
@@ -343,16 +471,13 @@ export const place: EnginePlace = ({
       coins.Value += 1
       coinSound.Play()
       coin.Destroy()
-      task.delay(5, () => coinAt(new Vector3((Math.random() - 0.5) * 160, 2.5, (Math.random() - 0.5) * 160)))
+      // A new coin near where this one was: in town, or on the hill.
+      const [centre, spread] = at.X > 600 ? [new Vector3(965, 0, 0), 60] : [Vector3.zero, 160]
+      task.delay(5, () => coinAt(centre.add(new Vector3((Math.random() - 0.5) * spread, 2.5, (Math.random() - 0.5) * spread))))
     })
   }
-  RunService.Heartbeat.Connect((dt) => {
-    for (const coin of spinning) {
-      if (!coin.Parent) spinning.delete(coin)
-      else coin.CFrame = coin.CFrame.mul(CFrame.Angles(0, dt * 2, 0))
-    }
-  })
   for (let i = 0; i < 12; i++) coinAt(new Vector3((i % 4) * 14 - 21, 2.5, Math.floor(i / 4) * 14 - 40))
+  for (let i = 0; i < 4; i++) coinAt(new Vector3(950 + (i % 2) * 14, 2.5, -20 + Math.floor(i / 2) * 40))
 
   // The shop: a market stall with a ProximityPrompt. 10 coins buy speed.
   const shop = part("Shop", new Vector3(8, 4, 4), new Vector3(20, 2, -20), Color3.fromRGB(145, 98, 62), Enum.Material.WoodPlanks)
@@ -481,7 +606,7 @@ export const place: EnginePlace = ({
 import { describe, expect, test } from "../../api/test-framework.js"
 import { CFrame, Enum, Vector3, testGame, type BasePart, type Humanoid, type IntValue, type Model, type ProximityPrompt, type TextLabel } from "../framework/index"
 import { client } from "./client"
-import { place } from "./place"
+import { HILL_STOP, place } from "./place"
 
 describe("the town", () => {
   test("a coin gives a coin, the HUD shows it, and the shop sells speed for 10", async () => {
@@ -541,6 +666,54 @@ describe("the town", () => {
     const back = t.join("Ana", 7)
     await t.wait(0.5)
     expect((back.serverPlayer.FindFirstChild("leaderstats")?.FindFirstChild("Coins") as IntValue).Value).toBe(4)
+  })
+
+  test("it streams: the hill comes to a player's page as they travel there, the town goes, and the windmill stays", async () => {
+    const t = await testGame(place, { client })
+    const ana = t.join("Ana")
+    await t.wait(1)
+    const world = t.services.Workspace
+    const fountain = world.FindFirstChild("TownFountain") as BasePart
+    const hill = world.FindFirstChild("LookoutHill") as BasePart
+    const sails = world.FindFirstChild("Windmill")?.FindFirstChild("Sails") as BasePart
+    // At the spawn her page has the town and the windmill (Persistent), but not the hill, 900 studs east.
+    expect(ana.holds(fountain)).toBe(true)
+    expect(ana.holds(sails)).toBe(true)
+    expect(ana.holds(hill)).toBe(false)
+    // Her page spins the town's coins and turns the sails (client.ts), and the fountain has its spray.
+    const pageSails = ana.mirror(sails) as BasePart
+    const sailsBefore = pageSails.CFrame.UpVector
+    const townCoin = ana.services.CollectionService.GetTagged("Coin")[0] as BasePart
+    const coinBefore = townCoin.CFrame.LookVector
+    await t.wait(0.5)
+    expect(pageSails.CFrame.UpVector.Dot(sailsBefore)).toBeLessThan(0.999)
+    expect(townCoin.CFrame.LookVector.Dot(coinBefore)).toBeLessThan(0.999)
+    expect(ana.mirror(fountain)?.FindFirstChildOfClass("ParticleEmitter")).toBeDefined()
+    // Her page plants the roadside trees only near her (Scenery): the start of the country road, not its far end.
+    const trees = () => (ana.services.Workspace.FindFirstChild("Roadside")?.GetDescendants() ?? []).filter((d) => d.Name === "RoadsideTree") as BasePart[]
+    expect(trees().length).toBeGreaterThan(0)
+    expect(trees().every((tree) => tree.Position.X < 500)).toBe(true)
+    // The signpost by the square takes her to the hill, which was sent to her page ahead of her.
+    const character = ana.serverPlayer.Character as Model
+    const post = world.FindFirstChild("ToTheHill") as BasePart
+    character.PivotTo(new CFrame(post.Position.add(new Vector3(0, 0, 5))))
+    await t.wait(0.5)
+    ana.prompt(post.FindFirstChildOfClass("ProximityPrompt") as ProximityPrompt)
+    await t.wait(1)
+    const root = character.FindFirstChild("HumanoidRootPart") as BasePart
+    expect(root.Position.sub(HILL_STOP).Magnitude).toBeLessThan(6)
+    expect(ana.holds(hill)).toBe(true)
+    // Far from the town now: it has gone from her page, and the hill's coins are the ones there.
+    await t.wait(1)
+    expect(ana.holds(fountain)).toBe(false)
+    const coins = ana.services.CollectionService.GetTagged("Coin") as BasePart[]
+    expect(coins.length).toBe(4)
+    expect(coins.every((coin) => coin.Position.X > 900)).toBe(true)
+    expect(trees().length).toBeGreaterThan(0)
+    expect(trees().every((tree) => tree.Position.X > 600)).toBe(true)
+    // Walking back... is a long way: a test helper sends the town round a point to her page, as a teleport asks.
+    await ana.streamAround(fountain.Position)
+    expect(ana.holds(fountain)).toBe(true)
   })
 })
 ```
