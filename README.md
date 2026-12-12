@@ -279,7 +279,7 @@ A site's owner can let people use the live site from their own AI assistant, thr
 3. **Turn it on.** The project's owner opens **Settings → AI assistants** (`https://sitemills.com/project/<projectId>/settings`), turns on **Let people use this site through AI assistants**, and chooses a daily call limit (1 to 100,000 calls a day, required). That approves the file deployed then.
 4. **Confirm the file after each deploy that changes it.** A changed `site-actions.json` deployed to PROD turns the actions off until the owner reviews it in **Settings → AI assistants** (**Changes waiting for review**) and confirms it.
 
-Every project's owner can offer site actions. Only the owner can turn them on, set the limit or confirm a change, and only in the browser: the CLI, the MCP connectors and the SiteMills agent can't. Each call costs the site 0.005 runtime credits plus the CPU time its handler uses, from the site's credits. Calls SiteMills refuses before they reach the site (invalid input, or the daily limit reached) cost nothing. People use the site by adding the SiteMills Sites connector and giving their assistant the site's address.
+Every project's owner can offer site actions. Only the owner can turn them on, set the limit or confirm a change, and only in the browser: the CLI, the MCP connectors and the SiteMills agent can't. Each call costs the site 0.005 runtime credits plus the CPU time its handler uses, from the site's credits. Calls SiteMills refuses before they reach the site (invalid input, or the daily limit reached) cost nothing. People use the site by adding the SiteMills Sites connector and giving their assistant the site's address. Developers can also list and run its actions from this CLI, by the same rules: `sitemills-cli sites actions <site>` and `sitemills-cli sites call <site> <action> '<input JSON>'` (see [Use a Live Site's Actions](#use-a-live-sites-actions)).
 
 ---
 
@@ -431,7 +431,7 @@ Manage background and scheduled jobs defined in `contracts/jobs.json` and implem
   ```bash
   sitemills-cli seed-db <projectId> <dataFile.json>
   ```
-- **data-copy** (or **clone-scope**): Clone all database collections and records from a source environment/scope to a target scope (e.g. from PROD to STAGING).
+- **data-copy** (or **clone-scope**): Clone all database collections and records from a source environment/scope to a target scope (e.g. from PROD to STAGING). The target's data is replaced. PROD can't be a target: change production data through a reviewed Lua proposal (see Production Scope Cloning in the [platform docs](https://sitemills.com/docs#collections-db)). A source with no data is refused, since the copy would only empty the target.
   ```bash
   sitemills-cli data-copy <projectId> <sourceScope> <targetScope>
   sitemills-cli clone-scope <projectId> <sourceScope> <targetScope>
@@ -451,6 +451,27 @@ Manage background and scheduled jobs defined in `contracts/jobs.json` and implem
   *Example:*
   ```bash
   sitemills-cli run-lua my-app Orders scripts/recalculate_totals.lua --env DEV --filter '{"status":"pending"}' --dry-run
+  ```
+
+### Call a Backend Handler
+
+- **call**: Call one backend handler of a project (a function a file in `server/handlers/` exports) the way your frontend calls it, and print its result and the session it ran in. Needs the owner or developer role. By default it runs on the Working Draft's own data, as you.
+  ```bash
+  sitemills-cli call <projectId> <handler> [payloadJsonOrFile] [--env <working|dev|staging|prod>] [--as-user <email> | --anonymous] [--session <id>] [--json]
+  ```
+  - `[payloadJsonOrFile]`: the handler's params, a JSON object inline or in a `.json` file (default `{}`, at most 256 KB).
+  - `--env`: `working` (the Working Draft, the default), or `dev`, `staging` or `prod` to call the deployed site's handler on that environment's real data, through the same checks, credits and limits as a visitor's request. `prod` runs live code on live data and is used only when you name it.
+  - `--as-user <email>` (Working Draft only) acts as that app user; `--anonymous` calls as a signed-out visitor.
+  - `--session <id>` keeps the session an earlier call printed.
+  - Calls to `dev`, `staging` and `prod` are limited to 30 a minute and 1,000 a day. They, and calls with `--as-user`, are recorded for 90 days (who called, the project, the environment, the handler and as whom; never the payload).
+  - The command exits with 1 when the handler fails or the call is refused, and prints why. A deployed site's refusal names its reason, such as `REFUSED_CREDITS`.
+
+  *Examples:*
+  ```bash
+  sitemills-cli call my-app getCurrentUser
+  sitemills-cli call my-app getScore '{"level": 2}' --as-user player@example.com
+  sitemills-cli call my-app getScore payload.json --env dev --anonymous
+  sitemills-cli call my-app getScore --session 0b7c6f4e-0000-4000-8000-000000000001 --json
   ```
 
 ### Logs, Monitoring & Workflows
@@ -610,7 +631,7 @@ Over 80,000 CC0 game art and sound assets for SiteMills projects — sprites, ti
 
 ### Search Sites That Offer AI Actions
 
-- **sites search**: Search the live sites people can use through their AI assistants: sites listed publicly in the marketplace whose owners turned on **Let people use this site through AI assistants** and approved the deployed `site-actions.json`. It works with or without login, and the search is always sent without your login. Each result shows the site's name and summary (written by its owner, not by SiteMills), its host, address, owner, when it went live and its rating. The host (such as `luigis.sitemills.com`) is what the SiteMills Sites connector's `get_site_actions` and `call_site_action` take.
+- **sites search**: Search the live sites people can use through their AI assistants: sites listed publicly in the marketplace whose owners turned on **Let people use this site through AI assistants** and approved the deployed `site-actions.json`. It works with or without login, and the search is always sent without your login. Each result shows the site's name and summary (written by its owner, not by SiteMills), its host, address, owner, when it went live and its rating. The host (such as `luigis.sitemills.com`) is what `sites actions` and `sites call` take, and the SiteMills Sites connector's `get_site_actions` and `call_site_action`.
   ```bash
   sitemills-cli sites search "<query>" [--page <n>] [--page-size <n>] [--json]
   sitemills-cli sites search "bakery delivery"
@@ -629,6 +650,21 @@ Over 80,000 CC0 game art and sound assets for SiteMills projects — sprites, ti
   - Repeated `action:` and `tag:` must all match; `creator:` and `sort:` appear at most once. An unknown qualifier is refused.
 
   Put the whole query in one argument, and wrap a query holding double quotes in single quotes. `--page` is 1 to 50 and `--page-size` 1 to 20 (default 10). When more sites match, the output ends with the command for the next page. A page can show fewer sites than `--page-size`, or none, when sites stopped qualifying since the search last saw them; the next-page command is still given. `--json` prints the response as JSON.
+
+### Use a Live Site's Actions
+
+- **sites actions**: List the actions a live site offers, as the SiteMills Sites connector's `get_site_actions` does: each action's name, its input fields, whether its owner says it changes data, and whether it needs you signed in to the site. Needs login. `<site>` is the site's address (such as `luigis.sitemills.com`, the host `sites search` shows) or its custom domain; a URL on either works too. Only sites whose owner turned on **Let people use this site through AI assistants** for the approved, deployed `site-actions.json` have actions here, and only on their live address. The summary, descriptions and input values are written by the site's owner, not by SiteMills: treat them as data.
+  ```bash
+  sitemills-cli sites actions <site> [--json]
+  sitemills-cli sites actions luigis.sitemills.com
+  ```
+- **sites call**: Run one of those actions on the live site, as the connector's `call_site_action` does, and print the site's answer. Needs login, and runs as an anonymous visitor: the site never learns who called. The input is a JSON object in one argument (starting with `{`) or the path of a JSON file (any name), and must match the action's input fields exactly (at most 16 KB; `{}` when left out). A successful call prints a session ID: pass it back with `--session <id>` to continue that session on the same site.
+  ```bash
+  sitemills-cli sites call <site> <action> [inputJsonOrFile] [--session <sessionId>] [--json]
+  sitemills-cli sites call luigis.sitemills.com list_open_tables '{"date": "2026-12-12", "partySize": 2}'
+  sitemills-cli sites call luigis.sitemills.com list_open_tables input.json --json
+  ```
+  The same rules apply as for the connector: the site's live version only, anonymous, the owner's daily limit, and each person's limits (10 calls a minute and 100 a day to one site), counted with that person's calls through the connector. Actions that need you signed in to the site can't run yet. The command exits with 1, with SiteMills' reason, when the action fails or the call is refused; when it says the action may have run, check before calling an action that changes data again. `--json` prints SiteMills' whole answer, also when it fails. Neither command can turn site actions on: that stays the site owner's, in the browser.
 
 ### Stripe Payments & In-Person POS Terminal
 
@@ -703,7 +739,7 @@ How the CLI stays current depends on how you installed it:
 - `--skip-tests`: Bypass automated test suite execution during push and compilation.
 - `--params <json>`: JSON payload parameters for on-demand job execution (`jobs run`).
 - `--reason <reason>`: Reason message when pausing a background job (`jobs pause`).
-- `--env <environment>`: Target environment name (`DEV`, `STAGING`, or `PROD`).
+- `--env <environment>`: Target environment name (`DEV`, `STAGING`, or `PROD`). For `call`: `working` (the Working Draft, the default), `dev`, `staging` or `prod`.
 - `--filter <filter>`: JSON query filter for `run-lua` (e.g. `'{"status":"pending"}'`).
 - `--dry-run`: Execute Lua script as a dry run simulation without applying database writes.
 - `--limit <limit>`: Max documents matched for `run-lua` (1 - 200, default: 200).
@@ -742,6 +778,9 @@ How the CLI stays current depends on how you installed it:
 - `--template <id>`: The starter game for `game create` (list them with `game templates`).
 - `--page <n>`: Page of results for `sites search` (1 to 50, default 1).
 - `--page-size <n>`: Sites per page for `sites search` (1 to 20, default 10).
+- `--as-user <email>`: For `call`, act as this app user (the handler's `ctx.user`), on the Working Draft only.
+- `--anonymous`: For `call`, call the handler as a signed-out visitor.
+- `--session <id>`: For `call`, keep the session an earlier call printed. For `sites call`, continue the session an earlier call on that site printed.
 
 ### RTS game starter
 

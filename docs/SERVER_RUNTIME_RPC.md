@@ -119,6 +119,29 @@ When `sitemills-cli push` succeeds, the platform inspects the discovered handler
   ```
 - **Do not edit stub files manually**: They are overwritten automatically on every push.
 
+### 2.5 Calling a Handler from the CLI
+
+`sitemills-cli call` runs one handler the way the frontend calls it and prints its result, so you can check a handler after a push without opening the app. Name the handler by its bare function name (`getTournament`, not a prefixed alias). It needs the owner or developer role.
+
+```bash
+# On the Working Draft's own data, as you
+sitemills-cli call my-app getTournament '{"tournamentId": "xyz"}'
+
+# As another app user (Working Draft only), or as a signed-out visitor
+sitemills-cli call my-app getTournament '{"tournamentId": "xyz"}' --as-user player@example.com
+sitemills-cli call my-app getTournament payload.json --anonymous
+
+# The deployed DEV site's handler, on DEV's real data
+sitemills-cli call my-app getTournament '{"tournamentId": "xyz"}' --env dev
+```
+
+- `--env` is `working` (the Working Draft, the default), `dev`, `staging` or `prod`. A deployed environment's call goes through the same checks, credits and limits as a visitor's request; `prod` runs live code on live data and is used only when you name it.
+- Each call prints a session ID. Pass it with `--session <id>` to keep that session across calls.
+- `--json` prints the whole answer: `projectId`, `environment`, `handler`, `actingAs`, `success`, `result` (or `error`, and `outcome` for a deployed site's refusal) and `sessionId`.
+- A handler's failure or a refused call exits with 1 and prints why.
+
+Run `sitemills-cli call --help` for every option and limit.
+
 ---
 
 ## 3. Cloud TypeScript Compilation & Strict Constraints

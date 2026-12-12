@@ -1,6 +1,6 @@
 # Multiple domains for one project
 
-Open the project's **Domains** tab. The tab opens on the **Simple** view (enter a domain you own, confirm that existing records such as email are kept and DNSSEC is off, then switch the two nameservers at your registrar — SiteMills names your registrar and links to its nameserver instructions; registrars that do not allow custom nameservers use DNS records in **Advanced** instead). Switch to the **Advanced** view for external DNS records, additional domains, subdomains, and primary-domain switching (the tab remembers your last choice).
+Open the project's **Domains** tab. The tab opens on the **Simple** view: enter a domain you own and click **Connect**. When your domain's DNS provider supports one-click setup (Domain Connect), SiteMills offers **Connect with \<provider\>** first so you can sign in at your provider and approve the two records for `www.<domain>` while keeping email and other records as they are (or choose **Change nameservers instead**). Otherwise, confirm that existing records such as email are kept and DNSSEC is off, then switch the two nameservers at your registrar — SiteMills names your registrar and links to its nameserver instructions; registrars that do not allow custom nameservers use DNS records in **Advanced** instead. Switch to the **Advanced** view for external DNS records, additional domains, subdomains, and primary-domain switching (the tab remembers your last choice).
 
 In the **Advanced** view, with an existing primary domain, choose **Add domain**:
 
@@ -43,16 +43,19 @@ a time. Adding a hostname already attached to another SiteMills site answers
 `409` with `errorType` `HOSTNAME_CLAIMED`.
 
 To move it, prove DNS control in either view of the **Domains** tab (**Move it
-here**) or via the takeover endpoints:
+here with \<provider\>** when your DNS provider supports one-click setup, or
+**Move it here** to add the record yourself) or via the takeover endpoints:
 
-1. Start a transfer (`POST /takeover` with `{ "domain": "www.example.com" }`) to
-   get a verification TXT record (`txtHost`, `txtValue`). The same challenge
-   stays valid for 7 days.
-2. Publish that TXT record at the domain's DNS provider and verify
-   (`POST /takeover/verify`). `state` is `WAITING` until visible in public DNS,
-   then `MOVED`: the hostname leaves the other site and attaches to this project
-   (as its primary domain, or as an additional domain if a primary is already
-   set).
+1. Start a transfer via one-click setup (`GET` / `POST /domain-connect/takeover`)
+   so your DNS provider adds the proving record after you approve there (returning
+   to SiteMills checks automatically), or manually (`POST /takeover` with
+   `{ "domain": "www.example.com" }`) to get a verification TXT record
+   (`txtHost`, `txtValue`). The same challenge stays valid for 7 days.
+2. Publish that TXT record at the domain's DNS provider (if adding manually) and
+   verify (`POST /takeover/verify`). `state` is `WAITING` until visible in public
+   DNS, then `MOVED`: the hostname leaves the other site and attaches to this
+   project (as its primary domain, or as an additional domain if a primary is
+   already set).
 3. The project that lost the hostname shows a dismissible notice in its
    **Domains** tab for 30 days (`GET /notices`, `DELETE /notices/{hostname}`).
 
@@ -66,6 +69,8 @@ All routes below are beneath `/api/v1/dashboard/projects/{projectId}/domains`:
 | POST | `/aliases` | Attach an existing hostname |
 | POST | `/aliases/{domain}/verify` | Check domain readiness |
 | DELETE | `/aliases/{domain}` | Disconnect an additional hostname |
+| GET / POST | `/domain-connect` | Check one-click setup availability (`?domain=...`) or start Domain Connect setup for `www.<domain>` (`{ "domain": "example.com" }`) |
+| GET / POST | `/domain-connect/takeover` | Check one-click move availability (`?domain=...`) or start moving a claimed hostname via Domain Connect (`{ "domain": "www.example.com" }`) |
 | POST | `/takeover` | Start moving a hostname held by another SiteMills site; returns a 7-day TXT challenge (`txtHost`, `txtValue`) |
 | POST | `/takeover/verify` | Check DNS for the takeover TXT record; moves the hostname once visible (`WAITING` or `MOVED`) |
 | GET | `/notices` | List hostnames moved away from this project by their DNS owner in the last 30 days |
