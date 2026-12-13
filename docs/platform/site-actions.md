@@ -1,10 +1,10 @@
 # Site actions: letting AI assistants use a live site (`site-actions.json`)
 
-People can use a SiteMills site from their own AI assistant (ChatGPT, Claude, Gemini and others) when the site's owner allows it. The owner chooses what is offered: backend handlers declared as **actions** in `site-actions.json`, at the root of the project's code. Then the owner turns the feature on in the project's Settings. People add the **SiteMills Sites** connector (`https://sitemills.com/mcp/sites`) to their assistant. Through it, the assistant finds sites with `search_sites`, lists a site's actions with `get_site_actions` and runs one with `call_site_action`.
+People can use a SiteMills site from their own AI assistant (ChatGPT, Claude, Gemini and others) when the site's owner allows it. The owner chooses what is offered: backend handlers declared as **actions** in `site-actions.json`, at the root of the project's code. Then the owner or a Developer on the project turns the feature on: in the project's Settings, with the developer CLI, or through the SiteMills connector. People add the **SiteMills Sites** connector (`https://sites.sitemills.com/mcp`) to their assistant. Through it, the assistant finds sites with `search_sites`, lists a site's actions with `get_site_actions` and runs one with `call_site_action`.
 
 - Only declared actions can be called this way. Each call runs the action's handler on the **live (PROD) site**, never the Working Draft, DEV or STAGING.
 - Calls run **anonymously**: the handler sees a signed-out caller.
-- Any project's owner can turn it on. People's assistants find the site with `search_sites` only while the project is listed publicly in the marketplace, or are given its address (see [How people find the site](#how-people-find-the-site)).
+- Any project's owner, or a Developer on the project, can turn it on. People's assistants find the site with `search_sites` only while the project is listed publicly in the marketplace, or are given its address (see [How people find the site](#how-people-find-the-site)).
 
 ## When the user asks for it
 
@@ -15,10 +15,24 @@ Requests like "let AI assistants use my site", "make my site usable from ChatGPT
 3. **Never ask for a secret** anywhere in the file: a password, PIN, card number, security or one-time code, API key, token, seed phrase or bank details. SiteMills refuses the file (see [Text that asks for secrets](#text-that-asks-for-secrets-is-refused)). That step stays on the site. For a payment, for example, the handler returns a checkout link for the person to open.
 4. **Test each handler as a signed-out caller**, with exactly the input an assistant would send. In a test file, call it with `backend.call('<handler>', input)` outside `withUser`.
 5. **Deploy to production.** Assistants only reach the live site, and the actions are read from the code deployed there. A new or changed file counts only once it is deployed to PROD. As for any production deploy, do it when the owner asks, or offer it.
-6. **Tell the owner to turn it on.** The owner opens the project's **Settings → AI assistants**, turns on **Let people use this site through AI assistants**, and chooses a daily call limit. Tell them what calls cost (see [Cost and limits](#cost-and-limits)). Tell them how people reach the site: they add the SiteMills Sites connector to their own assistant, then find the site with search (only while the project is listed publicly in the marketplace) or give it the site's address. Give the owner the steps in [How people use the site](#how-people-use-the-site) to share.
-7. **After any later change to the file, ask the owner to confirm it.** Turning it on approves the file deployed at that moment. A changed file deployed to production turns the actions off until the owner reviews it in **Settings → AI assistants**, which shows **Changes waiting for review**, and confirms. So after deploying a changed `site-actions.json`, tell the owner the actions are off until they confirm.
+6. **Turn it on when asked, or say how.** The project's owner or a Developer turns it on, and only when they ask: in the project's **Settings → AI assistants** (turn on **Let people use this site through AI assistants**; the daily call limit starts at 100), with `sitemills-cli ai-assistants on <projectId>` (in CLI releases that have it), or through the SiteMills connector (see [Turning it on from a tool](#turning-it-on-from-a-tool)). Before it goes on, show them the actions and tell them what calls cost (see [Cost and limits](#cost-and-limits)). Tell them how people reach the site: they add the SiteMills Sites connector to their own assistant, then find the site with search (only while the project is listed publicly in the marketplace) or give it the site's address. Give the owner the steps in [How people use the site](#how-people-use-the-site) to share.
+7. **After any later change to the file, it must be confirmed.** Turning it on approves the file deployed at that moment. A changed file deployed to production turns the actions off until the owner or a Developer reviews it and confirms: **Settings → AI assistants** shows **Changes waiting for review**, and the CLI and the SiteMills connector show the new actions the same way. So after deploying a changed `site-actions.json`, say the actions are off until it is confirmed, and confirm it only when they ask.
 
-**You can't turn it on or set the limit.** Only the project's owner can, in the browser. It can't be done through the agent, the CLI or an AI assistant's SiteMills connector. Never tell the owner it's live before they have turned it on. If the owner can't turn it on, the card in **Settings → AI assistants** says why: for example, nothing valid is deployed to production yet, or SiteMills has turned AI assistants' use of sites off for now. See also [When SiteMills turns it off for a site](#when-sitemills-turns-it-off-for-a-site).
+Only the project's owner or a Developer can turn it on, confirm changed actions or change the limit. Readers on the project can see the setting but not change it, and SiteMills staff can't change it for a site they aren't a member of. An account restricted from building can turn it off but not on: turning it on or changing the limit is refused with the restriction's reason (`BUILD_RESTRICTED`). Never say it's live before it has been turned on. If it can't be turned on, the setting says why (`unavailableReason`, and the card in **Settings → AI assistants**): for example, nothing valid is deployed to production yet, or SiteMills has turned AI assistants' use of sites off for now. See also [When SiteMills turns it off for a site](#when-sitemills-turns-it-off-for-a-site).
+
+**The SiteMills agent in the builder has no tool for it.** If you are that agent, tell the owner or a Developer to turn it on in **Settings → AI assistants**, with `sitemills-cli ai-assistants on <projectId>`, or through the SiteMills connector in their own AI assistant.
+
+### Turning it on from a tool
+
+With the SiteMills connector (`https://sitemills.com/mcp`, the one that builds and manages projects, not SiteMills Sites):
+
+1. **Read it** with `get_project_settings`, action `ai_assistants`. It answers the setting (`enabled`, `dailyCallLimit`, `version`), whether the caller may change it (`canManage`), whether it can be turned on (`available`, or `unavailableReason`), `changesWaiting`, and the live declaration: `declaration.state`, `declaration.sha256` and each action as assistants are told it.
+2. **Show the person** the actions, the daily limit (100 unless they choose another, 1 to 100,000) and what calls cost, and say that anyone's AI assistant can then run them anonymously.
+3. **When they ask, turn it on** with `update_project_settings`, action `set_ai_assistants`: `enabled: true`, the `version` and `declarationSha256` you read, and `dailyCallLimit` if they chose one. Left out, the limit is the saved one while it is on, else 100. Turning it on approves exactly the actions you read. If the live `site-actions.json` changed, or someone else changed the setting since you read it, it is refused (409): read it again and show them what changed.
+4. **To turn it off,** send `enabled: false` with the `version` read. That is always allowed, also while SiteMills has it off.
+5. **After a changed `site-actions.json` is deployed to production,** read `ai_assistants` again: `changesWaiting` is true and the declaration shows the new actions. Confirming is turning it on again with the new `declaration.sha256`, which keeps the saved limit unless they choose another. Then read it once more to check it's on.
+
+The developer CLI does the same with `sitemills-cli ai-assistants <projectId>` (show), `sitemills-cli ai-assistants on <projectId> [--limit <n>]` and `sitemills-cli ai-assistants off <projectId>`, in releases that list `ai-assistants` in `sitemills-cli help`. Both send the person's own sign-in, so the same rules apply as in Settings.
 
 ## The file
 
@@ -161,17 +175,17 @@ These checks are best effort: no word list or look-alike table catches every way
 
 SiteMills can turn AI assistants off for one site without suspending it, for example after reports that an action is misused. The site itself, its backend and everything else keep running.
 
-- **It works like the switch turned off, from the next call.** `get_site_actions` and `call_site_action` answer as for a site that offers no actions, and `search_sites` stops showing it. The owner's switch is turned off too.
-- **The owner sees why.** **Settings → AI assistants** shows **Off: turned off by SiteMills.**, with the reason SiteMills gave. Other members of the project see that it's off, without the reason.
-- **The owner can't turn it back on.** The switch is disabled, and turning it on is refused with the error type `SITE_ACTIONS_STAFF_BLOCKED`. Turning it off is still allowed.
-- **To have it turned back on, the owner contacts SiteMills support** from the **Support** page. Once SiteMills clears it, nothing turns on by itself: the owner turns it on again in **Settings → AI assistants**, approving the `site-actions.json` deployed then and choosing a daily limit.
+- **It works like the switch turned off, from the next call.** `get_site_actions` and `call_site_action` answer as for a site that offers no actions, and `search_sites` stops showing it. The project's switch is turned off too.
+- **The owner and Developers see why.** **Settings → AI assistants** shows **Off: turned off by SiteMills.**, with the reason SiteMills gave, to the project's owner and Developers, and so does the setting read from the CLI or the SiteMills connector (`staffBlock.reason`). Readers see that it's off, without the reason.
+- **Nobody on the project can turn it back on.** The switch is disabled, and turning it on (from Settings, the CLI or the SiteMills connector) is refused with the error type `SITE_ACTIONS_STAFF_BLOCKED`. Turning it off is still allowed.
+- **To have it turned back on, the owner contacts SiteMills support** from the **Support** page. Once SiteMills clears it, nothing turns on by itself: the owner or a Developer turns it on again, approving the `site-actions.json` deployed then and choosing a daily limit (100 unless they choose another).
 
 If the owner asks why AI assistants are off and the card says SiteMills turned them off, tell them to contact SiteMills support. You can't change it, and changing `site-actions.json` or redeploying doesn't either.
 
 ## Cost and limits
 
 - **Each call costs the same as a call from the site's own pages:** 0.005 runtime credits, plus the CPU time the handler uses, paid from the project's credits.
-- **A daily call limit is required.** The owner chooses it when turning the feature on, from 1 to 100,000 calls a day (days in UTC). There is no default. Calls past the limit are refused.
+- **Every site that's on has a daily call limit**, from 1 to 100,000 calls a day (days in UTC). It is 100 unless whoever turns it on chooses another, and confirming changed actions keeps the saved limit. Calls past the limit are refused.
 - **The limit counts calls that ran or may have run.** A call that certainly didn't run is given back: one refused by SiteMills or by the site's runtime before the handler ran, one made while the site was redeployed or turned off, and one the runtime was unavailable or too busy to take. A call answered with "no handler" for the action still counts, because the site's own code could send that answer; the assistant is told not to call that action again until the owner fixes it.
 - **The daily limit is shared by everyone** who calls the site's actions.
 - **Each person's calls are limited too**, whatever the owner's limit: per site, 10 a minute and 100 a day; across all sites, 20 a minute and 500 a day, counting their calls through SiteMills Sites and the developer CLI together. So one person can use up a daily limit of 100 or less on their own. SiteMills may adjust these numbers.
@@ -179,12 +193,12 @@ If the owner asks why AI assistants are off and the card says SiteMills turned t
 
 ## How people use the site
 
-Owners can share these steps with the people who will use the site. **SiteMills Sites** (`https://sitemills.com/mcp/sites`) is a separate connector from **SiteMills** (`https://sitemills.com/mcp`), which builds and manages the person's own projects. Each has its own sign-in and consent, and either can be turned off in a chat. Someone who only uses sites needs only SiteMills Sites. An owner trying their own site's actions adds it too.
+Owners can share these steps with the people who will use the site. **SiteMills Sites** (`https://sites.sitemills.com/mcp`) is a separate connector from **SiteMills** (`https://sitemills.com/mcp`), which builds and manages the person's own projects. Each has its own sign-in and consent, and either can be turned off in a chat. Someone who only uses sites needs only SiteMills Sites. An owner trying their own site's actions adds it too.
 
-1. **Add the connector** with the URL `https://sitemills.com/mcp/sites`:
-   - **Claude (claude.ai, Desktop):** **Customize → Connectors**, click **+ Add** and add a custom connector named `SiteMills Sites` with the URL, then **Connect**.
-   - **Claude Code:** run `claude mcp add --transport http sitemills-sites https://sitemills.com/mcp/sites`, then `/mcp` to sign in.
-   - **ChatGPT:** turn on **Settings → Apps & Connectors → Advanced → Developer mode**, click **Create**, name it `SiteMills Sites`, paste the URL and choose **OAuth** with the client ID and secret left empty.
+1. **Add the connector** with the URL `https://sites.sitemills.com/mcp`:
+   - **Claude (claude.ai, Desktop):** **Customize → Connectors**, click **+ Add** and add a custom connector named `Sites` with the URL, then **Connect**.
+   - **Claude Code:** run `claude mcp add --transport http sitemills-sites https://sites.sitemills.com/mcp`, then `/mcp` to sign in.
+   - **ChatGPT:** turn on **Settings → Apps & Connectors → Advanced → Developer mode**, click **Create**, name it `Sites`, paste the URL and choose **OAuth** with the client ID and secret left empty.
    - **Gemini (gemini.google.com):** **More → Customize → Connectors → + Custom**, paste the URL and leave the credentials blank.
    - **Other MCP clients:** the client must send OAuth's `resource` parameter (MCP protocol `2025-06-18` and later).
 2. **Sign in** with any SiteMills account and approve **SiteMills Sites**. It can't see, change or deploy their projects, data or account.
@@ -192,12 +206,12 @@ Owners can share these steps with the people who will use the site. **SiteMills 
 
 Their SiteMills Sites sessions appear under **Settings → CLI Sessions**, where they can revoke them.
 
-Developers can also use a site's actions from the SiteMills developer CLI, in releases that list `sites actions` in `sitemills-cli help`, signed in with `sitemills-cli login`: `sitemills-cli sites actions <site>` lists them and `sitemills-cli sites call <site> <action> '<input JSON>'` runs one. The same rules apply as for SiteMills Sites: the live site only, anonymously, within the owner's daily limit and each person's limits, and refused while the switch is off. The CLI can't turn it on either.
+Developers can also use a site's actions from the SiteMills developer CLI, in releases that list `sites actions` in `sitemills-cli help`, signed in with `sitemills-cli login`: `sitemills-cli sites actions <site>` lists them and `sitemills-cli sites call <site> <action> '<input JSON>'` runs one. The same rules apply as for SiteMills Sites: the live site only, anonymously, within the owner's daily limit and each person's limits, and refused while the switch is off. The owner or a Developer turns the switch on with `sitemills-cli ai-assistants` (see [Turning it on from a tool](#turning-it-on-from-a-tool)).
 
 ## How people find the site
 
 - **By its address:** anyone can give their assistant the site's `<address>.sitemills.com` address or its custom domain, whether or not the project is listed in the marketplace.
-- **By search (`search_sites`):** the site can be found only while all of these hold: the project is listed publicly in the marketplace (PUBLIC), it isn't suspended, SiteMills hasn't turned its AI assistants off, the owner's switch is on, and the `site-actions.json` deployed to production is the one the owner approved. A private or unlisted project is never found by search.
+- **By search (`search_sites`):** the site can be found only while all of these hold: the project is listed publicly in the marketplace (PUBLIC), it isn't suspended, SiteMills hasn't turned its AI assistants off, the project's switch is on, and the `site-actions.json` deployed to production is the one approved. A private or unlisted project is never found by search.
 - **What search matches:** the marketplace title (it ranks highest), tagline, tags and description, the file's `summary`, and each action's name and `description`. So a clear title, `summary` and action descriptions help people find the site. The site's creator is shown by public handle, or as "anonymous creator" when the owner chose to stay anonymous in the marketplace.
 - **Changes show up by themselves:** turning the switch on or off, approving a changed file, deploying to production, listing or unlisting the project, suspension and SiteMills turning AI assistants off or clearing that all update search. Search also checks each result live before showing it.
 - **The query syntax** (words, `"quoted phrases"`, `creator:@handle`, `action:`, `tag:`, `sort:` and `-` to leave out) is in `DEVELOPER_API.md` section 14.
@@ -206,4 +220,4 @@ Developers can also use a site's actions from the SiteMills developer CLI, in re
 
 - `docs/backend/handlers-direct.md`: writing handlers.
 - `docs/platform/deployments.md`: deploying to production.
-- `docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`: the owner's Settings → AI assistants.
+- `docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`: Settings → AI assistants.

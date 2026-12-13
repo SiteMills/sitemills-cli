@@ -132,15 +132,16 @@ What users can do:
 - View record details
 - Add new records in the selected scope
 - Edit JSON payloads for existing records
-- Delete one or many records
-- Clear all records for selected scope
+- Delete individual records in non-production scopes (`Delete Document`; refused on `PROD`, saved versions, and `_media`)
+- Replace a non-production scope's data with a copy of another scope using **Clone & Sync** (`PROD` can be the source, never the target)
 - Export scoped data
 
 Data-scope behavior:
 
-- Selecting `All Scopes` aggregates records across scopes.
+- Selecting `All Scopes` aggregates records across scopes (deleting a record removes it from its own scope only).
 - Selecting one scope narrows browsing/editing/deletion actions to that scope.
-- New records are written into the active scope.
+- Direct edits, deletions, and **Clone & Sync** targets are restricted to non-production scopes; `PROD` changes go through a production Lua proposal, which the project's owner or a developer reviews unless one of them sets `skipReview: true` (it then runs at once and is recorded).
+- New records are written into the active non-production scope.
 
 ### Settings
 
@@ -150,14 +151,14 @@ Purpose:
 
 Sections and capabilities:
 
-- `General`: project name (owners and developers can rename the project; the name is display text only and does not change the project ID or site address), site address (the project owner can change `<site-address>.sitemills.com`; old addresses stay reserved for the project and keep serving the site, up to 3 old addresses), project visibility, and search-engine indexing toggles.
+- `General`: project name (owners and developers can rename the project; the name is display text only and does not change the project ID or site address), site address (owners and developers can change `<site-address>.sitemills.com`; old addresses stay reserved for the project and keep serving the site, up to 3 old addresses), project visibility, and search-engine indexing toggles.
 - `Branding`: upload/remove project banner (center-cropped and optimized).
 - `Payments`: Stripe Connect setup, mode selection (`Sandbox` or `Production`), onboarding status.
 - `API Keys`: create/delete environment keys, check which value each environment resolves to, descriptions, audit metadata.
 - `Team Members`: invite users, update member role, remove member (permission-gated).
 - `Share Project`: copy share link.
 - `Notifications`: notification preference toggles.
-- `AI Assistants`: the owner lets people use the live site from their AI assistants (the actions in `site-actions.json`, approved exactly as listed; a deploy that changes them waits for the owner's review) and sets the required daily call limit (owner only; shown for every project while SiteMills has AI assistants' use of sites on, and wherever the setting is on so the owner can turn it off). See `docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md` section 9 and `docs/platform/site-actions.md`.
+- `AI Assistants`: the owner or a Developer lets people use the live site from their AI assistants (the actions in `site-actions.json`, approved exactly as listed; a deploy that changes them waits for the owner's or a Developer's review) and sets the daily call limit (100 to start; the owner or a Developer, here, with `sitemills-cli ai-assistants` in CLI releases that have it, or through the SiteMills connector; shown for every project while SiteMills has AI assistants' use of sites on, and wherever the setting is on so it can be turned off). See `docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md` section 9 and `docs/platform/site-actions.md`.
 - `Danger Zone`: delete project permanently.
 
 API key concept:
@@ -226,6 +227,7 @@ Builders and agencies can hand off subscription billing and storefront payment s
 **What `BILLING` contacts can do in `/portal/:projectId`:**
 - Subscribe, upgrade, downgrade, or cancel the project's hosting plan.
 - Purchase one-time credit top-ups, configure credit auto-topup with a monthly spend limit, and review payment history.
+- Review the project's **Credit History** under **Billing & Subscription**: purchases, renewals, plan changes, credits SiteMills added or set, and each day's use, with the balance after each change. SiteMills' notes on balances it set are for the project's owners and aren't shown to `BILLING` contacts.
 - Connect their own Stripe Express merchant account under **Store Payments** and inspect storefront revenue and orders.
 - Check live site URL and custom domain status under **Domain & Brand**.
 

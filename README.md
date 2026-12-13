@@ -251,7 +251,7 @@ Both connectors' sessions appear under **Settings → CLI Sessions** on sitemill
 
 ## Let AI Assistants Use Your Live Site (Site Actions)
 
-A site's owner can let people use the live site from their own AI assistant, through the SiteMills Sites connector. The owner chooses what is offered: backend handlers declared as **actions**. The full format and rules are in [Site actions](docs/platform/site-actions.md).
+A project's owner, or a Developer on it, can let people use the live site from their own AI assistant, through the SiteMills Sites connector. They choose what is offered: backend handlers declared as **actions**. The full format and rules are in [Site actions](docs/platform/site-actions.md).
 
 1. **Declare the actions in `site-actions.json` at the project's root** (beside `sitemills.json`, not under `contracts/`). Each action names a handler exported from `server/handlers/`, says what it does and whether it changes data, and lists its input fields:
    ```json
@@ -276,10 +276,10 @@ A site's owner can let people use the live site from their own AI assistant, thr
    - Anyone with a SiteMills account can call a `"signIn": "none"` action through SiteMills Sites, again and again, up to your limits. The daily limit is shared by every caller, and one caller may make 100 calls a day to one site (and 10 a minute), so one caller can use up a limit of 100 or less. `changesData` only changes what assistants are told, and input is checked for its shape, not trusted, so declare only actions that are safe for anyone to call repeatedly.
    - Never ask for a secret. Text that asks for one (passwords, card numbers, one-time codes, API keys and the like, in any case and with look-alike letters) is refused, and action and field names may not contain `sitemills` or have `official`, `verified`, `system` or `admin` as a word.
 2. **Push and deploy to production** (`sitemills-cli push`, then `sitemills-cli deploy prod`). SiteMills checks the file when the project is built. Assistants reach only the live site, and the actions are read from the file deployed to PROD.
-3. **Turn it on.** The project's owner opens **Settings → AI assistants** (`https://sitemills.com/project/<projectId>/settings`), turns on **Let people use this site through AI assistants**, and chooses a daily call limit (1 to 100,000 calls a day, required). That approves the file deployed then.
-4. **Confirm the file after each deploy that changes it.** A changed `site-actions.json` deployed to PROD turns the actions off until the owner reviews it in **Settings → AI assistants** (**Changes waiting for review**) and confirms it.
+3. **Turn it on.** The project's owner or a Developer runs `sitemills-cli ai-assistants on <projectId>` (see [Let AI Assistants Use Your Site](#let-ai-assistants-use-your-site)), or opens **Settings → AI assistants** (`https://sitemills.com/project/<projectId>/settings`) and turns on **Let people use this site through AI assistants**, with a daily call limit of 1 to 100,000 calls a day (100 unless they choose another). That approves the file deployed then.
+4. **Confirm the file after each deploy that changes it.** A changed `site-actions.json` deployed to PROD turns the actions off until the owner or a Developer reviews and confirms it: `sitemills-cli ai-assistants <projectId>` shows the new actions and `sitemills-cli ai-assistants on <projectId>` confirms them, as **Changes waiting for review** in **Settings → AI assistants** does.
 
-Every project's owner can offer site actions. Only the owner can turn them on, set the limit or confirm a change, and only in the browser: the CLI, the MCP connectors and the SiteMills agent can't. Each call costs the site 0.005 runtime credits plus the CPU time its handler uses, from the site's credits. Calls SiteMills refuses before they reach the site (invalid input, or the daily limit reached) cost nothing. People use the site by adding the SiteMills Sites connector and giving their assistant the site's address. Developers can also list and run its actions from this CLI, by the same rules: `sitemills-cli sites actions <site>` and `sitemills-cli sites call <site> <action> '<input JSON>'` (see [Use a Live Site's Actions](#use-a-live-sites-actions)).
+Every project can offer site actions. The project's owner and its Developers can turn them on or off, set the limit and confirm a change: in **Settings → AI assistants**, with `sitemills-cli ai-assistants`, or through the SiteMills connector. Anyone else who can see the project sees the setting but can't change it. Each call costs the site 0.005 runtime credits plus the CPU time its handler uses, from the site's credits. Calls SiteMills refuses before they reach the site (invalid input, or the daily limit reached) cost nothing. People use the site by adding the SiteMills Sites connector and giving their assistant the site's address. Developers can also list and run its actions from this CLI, by the same rules: `sitemills-cli sites actions <site>` and `sitemills-cli sites call <site> <action> '<input JSON>'` (see [Use a Live Site's Actions](#use-a-live-sites-actions)).
 
 ---
 
@@ -664,7 +664,23 @@ Over 80,000 CC0 game art and sound assets for SiteMills projects — sprites, ti
   sitemills-cli sites call luigis.sitemills.com list_open_tables '{"date": "2026-12-12", "partySize": 2}'
   sitemills-cli sites call luigis.sitemills.com list_open_tables input.json --json
   ```
-  The same rules apply as for the connector: the site's live version only, anonymous, the owner's daily limit, and each person's limits (10 calls a minute and 100 a day to one site), counted with that person's calls through the connector. Actions that need you signed in to the site can't run yet. The command exits with 1, with SiteMills' reason, when the action fails or the call is refused; when it says the action may have run, check before calling an action that changes data again. `--json` prints SiteMills' whole answer, also when it fails. Neither command can turn site actions on: that stays the site owner's, in the browser.
+  The same rules apply as for the connector: the site's live version only, anonymous, the owner's daily limit, and each person's limits (10 calls a minute and 100 a day to one site), counted with that person's calls through the connector. Actions that need you signed in to the site can't run yet. The command exits with 1, with SiteMills' reason, when the action fails or the call is refused; when it says the action may have run, check before calling an action that changes data again. `--json` prints SiteMills' whole answer, also when it fails. Neither command turns site actions on or off: the site's owner and Developers do that, with `sitemills-cli ai-assistants` or in **Settings → AI assistants**.
+
+### Let AI Assistants Use Your Site
+
+- **ai-assistants**: Show or change whether people's AI assistants may use your project's live site: run the actions its production site declares in `site-actions.json`, through the SiteMills Sites connector, anonymously, up to a daily call limit. It is the switch in **Settings → AI assistants** (see [Let AI Assistants Use Your Live Site](#let-ai-assistants-use-your-live-site-site-actions)). Needs login. Anyone who can see the project can show it; the project's owner and its Developers can change it.
+  ```bash
+  sitemills-cli ai-assistants [show] <projectId> [--json]
+  sitemills-cli ai-assistants on <projectId> [--limit <n>] [--sha256 <hash>] [--json]
+  sitemills-cli ai-assistants off <projectId> [--json]
+  sitemills-cli ai-assistants my-app
+  sitemills-cli ai-assistants on my-app --limit 500
+  ```
+  - **show** (the default) prints the setting (on or off, the daily limit, whether changed actions are waiting for review, a block by SiteMills and its reason), today's calls against the limit, what a call costs, whether you can change it, and the actions on the live site: each one's name, input fields, whether it changes data and whether it needs sign-in, with the SHA-256 of the `site-actions.json` deployed to production.
+  - **on** turns it on, confirms changed actions, or changes the limit. It approves exactly the `site-actions.json` deployed to production now, the one `show` prints, and says what it approves before saving: the actions, the limit, and the most it can cost a day. `--limit` is 1 to 100,000 calls a day; without it, the saved limit is kept while it's on, and SiteMills' default (100) is used when it's off. `--sha256 <hash>` approves only if the live file still has that SHA-256, so you approve exactly what you reviewed. It refuses, sending nothing, when you can't change the setting, when AI assistants aren't available for the project, or when production has no valid `site-actions.json` (deploy one first).
+  - **off** turns it off. It is never rate-limited.
+
+  Each change is made from the setting as the command just read it: if the setting or the live actions changed in between, SiteMills refuses it and nothing is saved; run `sitemills-cli ai-assistants <projectId>` and try again. Turning it on or changing the limit is rate-limited per project. Each call costs 0.005 credits plus the CPU its handler uses, from the site's credits. `--json` prints SiteMills' answer as JSON. The command needs a CLI version whose `sitemills-cli help` lists `ai-assistants`: run `sitemills-cli update` if yours doesn't.
 
 ### Stripe Payments & In-Person POS Terminal
 
@@ -781,6 +797,8 @@ How the CLI stays current depends on how you installed it:
 - `--as-user <email>`: For `call`, act as this app user (the handler's `ctx.user`), on the Working Draft only.
 - `--anonymous`: For `call`, call the handler as a signed-out visitor.
 - `--session <id>`: For `call`, keep the session an earlier call printed. For `sites call`, continue the session an earlier call on that site printed.
+- `--limit <n>`: For `ai-assistants on`, the daily call limit (1 to 100,000; default: the saved limit while on, else 100).
+- `--sha256 <hash>`: For `ai-assistants on`, approve only the live `site-actions.json` with this SHA-256.
 
 ### RTS game starter
 

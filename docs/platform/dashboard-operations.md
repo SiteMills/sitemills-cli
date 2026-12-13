@@ -36,7 +36,7 @@ If approval is missing or ambiguous, do not mutate.
 
 ## Non-Automated Operations (Modular UI Guides)
 
-When a user asks how to perform a task that requires direct dashboard interaction (due to payment card entry, human interactive OAuth/MFA, browser downloads, or safety double-confirmation), read the corresponding focused guide with `agent.fs.readFile('<path>')` before answering:
+When a user asks how to perform a task that requires direct dashboard interaction (due to payment card entry, human interactive OAuth/MFA, browser downloads, or destructive confirmation), read the corresponding focused guide with `agent.fs.readFile('<path>')` before answering:
 
 | Operation Category | Specific Task | Modular UI Guide |
 |---|---|---|
@@ -47,7 +47,7 @@ When a user asks how to perform a task that requires direct dashboard interactio
 | **Domains** | Purchasing new custom domains via Stripe | [`docs/sitemills-platform/ui-guides/custom-domains.md`](docs/sitemills-platform/ui-guides/custom-domains.md) |
 | **Domains** | Designating canonical primary domain | [`docs/sitemills-platform/ui-guides/custom-domains.md`](docs/sitemills-platform/ui-guides/custom-domains.md) |
 | **Data Management** | Exporting database collections to JSON/CSV | [`docs/sitemills-platform/ui-guides/data-management.md`](docs/sitemills-platform/ui-guides/data-management.md) |
-| **Data Management** | Clearing/wiping test data scopes | [`docs/sitemills-platform/ui-guides/data-management.md`](docs/sitemills-platform/ui-guides/data-management.md) |
+| **Data Management** | Deleting records & resetting non-production data scopes | [`docs/sitemills-platform/ui-guides/data-management.md`](docs/sitemills-platform/ui-guides/data-management.md) |
 | **Settings** | Renaming a project (`Project Name`) | [`docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`](docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md) |
 | **Settings** | Changing a project's site address (`Site Address`) | [`docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`](docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md) |
 | **Settings** | Letting AI assistants use the live site, and its daily call limit (`AI assistants`) | [`docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`](docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md) |

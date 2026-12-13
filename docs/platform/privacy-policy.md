@@ -65,15 +65,15 @@ A small number of authorized SiteMills staff operate and support the platform. W
 - **Account details are masked**: people's emails, names, IP addresses and visitor identifiers appear masked or shortened (for example `a***@gmail.com`). A few authorized staff can reveal one person's details with a written reason, for 30 minutes, and each reveal is recorded. Support requests the user sends SiteMills show their email so staff can reply. Text the user writes (prompts, chat messages, code) is not masked.
 - **Secrets are never shown**: staff see whether an API key, token or secret is set, never its value.
 
-### What staff can't do without the owner's permission
+### What staff can't do without project permission
 Staff can't change the project (code, settings, deployments, team) and can't see or change the app's data (the records, orders, uploads and messages the app keeps about its customers and visitors) unless:
-- **The owner allows it**: in the project's **Settings → SiteMills Support**, the project owner chooses what support may do (change the project, see the app's data, change the app's data) and for how long (24 hours, 3 days or 7 days). The owner can revoke it at any time and see past access there. This is a dashboard-only action: only the project owner can allow or revoke it, so guide them there (see [Project Settings](ui-guides/project-settings-and-danger-zone.md)).
-- **An emergency can't wait**: an authorized staff member can open emergency access to one project for at most one hour, with a written reason. The owner sees it, with the reason, in **Settings → SiteMills Support** and can revoke it. Every other authorized staff member is notified at once, and the access stays open for review until someone records what was done.
+- **A project owner or developer allows it**: in the project's **Settings → SiteMills Support**, a project owner or developer chooses what support may do (change the project, see the app's data, change the app's data) and for how long (24 hours, 3 days or 7 days). Owners and developers can revoke it at any time, and project members can see past access there. This is a dashboard-only action: only project owners and developers can allow or revoke it, so guide them there (see [Project Settings](ui-guides/project-settings-and-danger-zone.md)).
+- **An emergency can't wait**: an authorized staff member can open emergency access to one project for at most one hour, with a written reason. Owners and developers see it, with the reason, in **Settings → SiteMills Support** and can revoke it. Every other authorized staff member is notified at once, and the access stays open for review until someone records what was done.
 
 In rare emergencies, such as restoring data from a backup, an infrastructure administrator may work on the databases directly. That access is switched off by default, switched on only for the emergency, and recorded with its reason and what was touched. Every other authorized staff member is notified.
 
 ### Automated tools
-SiteMills' own automated tools, including AI-based maintenance tools, may view project information in the same recorded way. They can never reveal masked account details, use emergency access, or act on support access the owner allows.
+SiteMills' own automated tools, including AI-based maintenance tools, may view project information in the same recorded way. They can never reveal masked account details, use emergency access, or act on support access a project owner or developer allows.
 
 ### Records and review
 Every staff access above, allowed or refused, is recorded in an access log that the person accessing can't edit. The log is chained so that a changed or deleted entry is detected, and it is checked automatically. All authorized staff can read it and get a weekly summary of reveals, emergency access and support access. Entries are kept for one year.
