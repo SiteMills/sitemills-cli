@@ -674,7 +674,7 @@ Over 80,000 CC0 game art and sound assets for SiteMills projects — sprites, ti
   ```
 - **setup-payments**: Interactively guide Stripe Connect payouts onboarding for an environment/scope.
   ```bash
-  sitemills-cli setup-payments <projectId> <siteEnvironment> [--owner-name <ownerName>] [--country <country>]
+  sitemills-cli setup-payments <projectId> <siteEnvironment> [--owner-name <ownerName>] [--country <country>] [--refresh-url <url>] [--return-url <url>]
   ```
 - **terminal-readers**: List registered physical Stripe Terminal smart readers (WisePOS E, S700, T600) for a project.
   ```bash
