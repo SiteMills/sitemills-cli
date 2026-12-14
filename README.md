@@ -207,7 +207,7 @@ AI assistants can also work with SiteMills directly, with no CLI install and no 
 | Connector | URL | For |
 |---|---|---|
 | **SiteMills** | `https://sitemills.com/mcp` | Building: create, read, edit, test and deploy your own projects, with the same access as the CLI. |
-| **SiteMills Sites** | `https://sitemills.com/mcp/sites` | Using other people's live sites through the actions their owners offer, for example checking a restaurant's open tables. It can't see, change or deploy your projects, your data or your account. |
+| **SiteMills Sites** | `https://sites.sitemills.com/mcp` | Using other people's live sites through the actions their owners offer, for example checking a restaurant's open tables. It can't see, change or deploy your projects, your data or your account. |
 
 ### Adding the SiteMills connector (building)
 
@@ -231,18 +231,18 @@ AI assistants can also work with SiteMills directly, with no CLI install and no 
 
 Add it as its own connector, next to SiteMills if you use both. Someone who only uses sites needs only SiteMills Sites; a site owner who wants to try their own site's actions adds it too.
 
-- **Claude** (claude.ai, Desktop): **Customize → Connectors**, click **+ Add** and add a custom connector named `SiteMills Sites` with the URL `https://sitemills.com/mcp/sites`, then **Connect**.
+- **Claude** (claude.ai, Desktop): **Customize → Connectors**, click **+ Add** and add a custom connector named `Sites` with the URL `https://sites.sitemills.com/mcp`, then **Connect**.
 - **Claude Code**: run the command below, then run `/mcp` inside Claude Code to sign in.
   ```bash
-  claude mcp add --transport http sitemills-sites https://sitemills.com/mcp/sites
+  claude mcp add --transport http sitemills-sites https://sites.sitemills.com/mcp
   ```
-- **ChatGPT**: with Developer mode on (as above), **Create** again: name `SiteMills Sites`, URL `https://sitemills.com/mcp/sites`, Authentication **OAuth** (leave the client ID and secret empty).
-- **Gemini** (gemini.google.com): **More → Customize → Connectors → + Custom**, URL `https://sitemills.com/mcp/sites`, leave the credentials blank. The same Google account requirements apply as for SiteMills.
-- **Other MCP clients**: a second `mcpServers` entry, `"sitemills-sites": { "url": "https://sitemills.com/mcp/sites" }`. The client must send OAuth's `resource` parameter (RFC 8707, required from MCP protocol `2025-06-18`). Without it, sign-in issues a SiteMills connector token, which `/mcp/sites` refuses.
+- **ChatGPT**: with Developer mode on (as above), **Create** again: name `Sites`, URL `https://sites.sitemills.com/mcp`, Authentication **OAuth** (leave the client ID and secret empty).
+- **Gemini** (gemini.google.com): **More → Customize → Connectors → + Custom**, URL `https://sites.sitemills.com/mcp`, leave the credentials blank. The same Google account requirements apply as for SiteMills.
+- **Other MCP clients**: a second `mcpServers` entry, `"sitemills-sites": { "url": "https://sites.sitemills.com/mcp" }`. The client must send OAuth's `resource` parameter (RFC 8707, required from MCP protocol `2025-06-18`). Without it, sign-in issues a SiteMills connector token, which SiteMills Sites refuses.
 
 Then sign in with your SiteMills account and approve **SiteMills Sites** on its own consent page. To use a site, give your assistant its address (`<site-address>.sitemills.com` or its custom domain). The assistant lists what the site offers with `get_site_actions` and runs an action with `call_site_action`.
 
-- Calls run on the site's live (production) version, anonymously: the site gets the input your assistant sends, not your SiteMills account. The site's owner pays for them.
+- Calls run on the site's live (production) version. An action with sign-in `none` runs anonymously: the site gets the input your assistant sends, not your SiteMills account. One with sign-in `required` runs as you, after you approve the site once on SiteMills' approval page (your assistant gives you the link): the site then sees your SiteMills email, as if you had signed in there. Revoke an approval in **Settings → Account → Connected Sites** on sitemills.com. The site's owner pays for the calls.
 - A site's descriptions and answers are its owner's words, not SiteMills'. Check the site's address and what your assistant is about to send before you approve a call. If you also use the SiteMills connector, turn it off in conversations where you use sites.
 
 Both connectors' sessions appear under **Settings → CLI Sessions** on sitemills.com (Sites sessions as **SiteMills Sites Connector**), where you can revoke them. More: [sitemills.com/cli#remote-mcp](https://sitemills.com/cli#remote-mcp) and [AI Assistants: Site Actions](https://sitemills.com/docs#ai-assistants-site-actions).
@@ -272,7 +272,7 @@ A project's owner, or a Developer on it, can let people use the live site from t
      }
    }
    ```
-   - Calls run anonymously (`ctx.user` is `null`), so declare only handlers that work for a signed-out caller with nothing but the declared input. Actions with `"signIn": "required"` are listed but don't run yet.
+   - A `"signIn": "none"` action runs anonymously (`ctx.user` is `null`), so declare `none` only for handlers that work for a signed-out caller with nothing but the declared input. A `"signIn": "required"` action runs as the person using their AI assistant, after they approve the site once on SiteMills' consent page: `ctx.user` is `{ email, id: email, isAuthenticated: true }`, as for a browser sign-in. Adding, removing or rewording a signed-in action makes everyone who approved the site approve it again. See [Signed-in actions](docs/platform/site-actions.md#signed-in-actions).
    - Anyone with a SiteMills account can call a `"signIn": "none"` action through SiteMills Sites, again and again, up to your limits. The daily limit is shared by every caller, and one caller may make 100 calls a day to one site (and 10 a minute), so one caller can use up a limit of 100 or less. `changesData` only changes what assistants are told, and input is checked for its shape, not trusted, so declare only actions that are safe for anyone to call repeatedly.
    - Never ask for a secret. Text that asks for one (passwords, card numbers, one-time codes, API keys and the like, in any case and with look-alike letters) is refused, and action and field names may not contain `sitemills` or have `official`, `verified`, `system` or `admin` as a word.
 2. **Push and deploy to production** (`sitemills-cli push`, then `sitemills-cli deploy prod`). SiteMills checks the file when the project is built. Assistants reach only the live site, and the actions are read from the file deployed to PROD.
@@ -658,17 +658,17 @@ Over 80,000 CC0 game art and sound assets for SiteMills projects — sprites, ti
   sitemills-cli sites actions <site> [--json]
   sitemills-cli sites actions luigis.sitemills.com
   ```
-- **sites call**: Run one of those actions on the live site, as the connector's `call_site_action` does, and print the site's answer. Needs login, and runs as an anonymous visitor: the site never learns who called. The input is a JSON object in one argument (starting with `{`) or the path of a JSON file (any name), and must match the action's input fields exactly (at most 16 KB; `{}` when left out). A successful call prints a session ID: pass it back with `--session <id>` to continue that session on the same site.
+- **sites call**: Run one of those actions on the live site, as the connector's `call_site_action` does, and print the site's answer. Needs login. An action with sign-in `none` runs as an anonymous visitor: the site never learns who called. One with sign-in `required` runs as you, once you approve the site: until then SiteMills answers `CONSENT_REQUIRED` with a link to open in your browser, then run the call again. The input is a JSON object in one argument (starting with `{`) or the path of a JSON file (any name), and must match the action's input fields exactly (at most 16 KB; `{}` when left out). A successful call prints a session ID: pass it back with `--session <id>` to continue that session on the same site.
   ```bash
   sitemills-cli sites call <site> <action> [inputJsonOrFile] [--session <sessionId>] [--json]
   sitemills-cli sites call luigis.sitemills.com list_open_tables '{"date": "2026-12-12", "partySize": 2}'
   sitemills-cli sites call luigis.sitemills.com list_open_tables input.json --json
   ```
-  The same rules apply as for the connector: the site's live version only, anonymous, the owner's daily limit, and each person's limits (10 calls a minute and 100 a day to one site), counted with that person's calls through the connector. Actions that need you signed in to the site can't run yet. The command exits with 1, with SiteMills' reason, when the action fails or the call is refused; when it says the action may have run, check before calling an action that changes data again. `--json` prints SiteMills' whole answer, also when it fails. Neither command turns site actions on or off: the site's owner and Developers do that, with `sitemills-cli ai-assistants` or in **Settings → AI assistants**.
+  The same rules apply as for the connector: the site's live version only, anonymous unless the action needs sign-in, the owner's daily limit, and each person's limits (10 calls a minute and 100 a day to one site), counted with that person's calls through the connector. The command exits with 1, with SiteMills' reason, when the action fails or the call is refused; when it says the action may have run, check before calling an action that changes data again. `--json` prints SiteMills' whole answer, also when it fails. Neither command turns site actions on or off: the site's owner and Developers do that, with `sitemills-cli ai-assistants` or in **Settings → AI assistants**.
 
 ### Let AI Assistants Use Your Site
 
-- **ai-assistants**: Show or change whether people's AI assistants may use your project's live site: run the actions its production site declares in `site-actions.json`, through the SiteMills Sites connector, anonymously, up to a daily call limit. It is the switch in **Settings → AI assistants** (see [Let AI Assistants Use Your Live Site](#let-ai-assistants-use-your-live-site-site-actions)). Needs login. Anyone who can see the project can show it; the project's owner and its Developers can change it.
+- **ai-assistants**: Show or change whether people's AI assistants may use your project's live site: run the actions its production site declares in `site-actions.json`, through the SiteMills Sites connector, up to a daily call limit: sign-in `none` actions anonymously, sign-in `required` ones as the person using their AI assistant, after they approve the site once. It is the switch in **Settings → AI assistants** (see [Let AI Assistants Use Your Live Site](#let-ai-assistants-use-your-live-site-site-actions)). Needs login. Anyone who can see the project can show it; the project's owner and its Developers can change it.
   ```bash
   sitemills-cli ai-assistants [show] <projectId> [--json]
   sitemills-cli ai-assistants on <projectId> [--limit <n>] [--sha256 <hash>] [--json]
