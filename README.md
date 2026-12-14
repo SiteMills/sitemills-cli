@@ -379,9 +379,9 @@ sitemills-cli <command> [options]
   ```bash
   sitemills-cli compile <projectId> [--skip-tests]
   ```
-- **deploy**: Deploy a branch to an environment (`dev`, `staging`, or `prod`).
+- **deploy**: Deploy the Working Draft to an environment (`dev`, `staging`, or `prod`). SiteMills builds it and runs its backend tests first (this can take a minute); if the build or a test fails, nothing is deployed and the command prints why and exits with status 1. `--force` deploys it without building and testing it, for when the tests can't run. `--version <num>` deploys that checkpoint as it is, for example to roll back.
   ```bash
-  sitemills-cli deploy [dir] <dev|staging|prod>
+  sitemills-cli deploy [dir] <dev|staging|prod> [--version <num>] [--force]
   ```
 - **list-branches**: List all development branches for a project, including active deployed environments.
   ```bash

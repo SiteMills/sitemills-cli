@@ -671,10 +671,13 @@ Deploys the specified branch to an environment (`DEV`, `STAGING`, `PROD`).
 **Request Body:**
 ```json
 {
-  "branchId": "uuid-of-branch",
-  "environment": "STAGING"
+  "environment": "STAGING",
+  "version": 12,
+  "force": false
 }
 ```
+
+Without `version`, the Working Draft is deployed, but only after a full build (frontend and backend) and every backend test pass on exactly that version; this takes tens of seconds. If the build or a test fails, nothing is deployed and the response is `422` with the reason and the build's report (compiler errors or failing tests). If the Working Draft changes while the tests run, the response is `409`: deploy again. A project without tests deploys once it builds. `"force": true` deploys the Working Draft without building or testing it, for when the tests can't run. With `version`, that checkpoint is deployed as it is (for example to roll back).
 
 ---
 

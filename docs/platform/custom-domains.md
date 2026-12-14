@@ -16,7 +16,11 @@ In the **Advanced** view, with an existing primary domain, choose **Add domain**
   discovered records against your old provider, including email and subdomains;
   add anything missing. Review DNSSEC before confirming. Only then use the
   supplied nameservers at your registrar. This changes DNS hosting, not domain
-  registration. The root redirects to that domain's `www` address.
+  registration. The root redirects to that domain's `www` address. Disconnecting
+  the domain before your registrar uses those nameservers removes SiteMills' copy
+  of its DNS, so it can be set up again later, by this site or another; once the
+  domain uses them, SiteMills keeps hosting its DNS (email included) after a
+  disconnect.
 
 Each additional domain offers **DNS settings**, when managed DNS supports its
 hostname, and the manual verification records. Existing managed DNS records can
@@ -43,8 +47,9 @@ a time. Adding a hostname already attached to another SiteMills site answers
 `409` with `errorType` `HOSTNAME_CLAIMED`.
 
 To move it, prove DNS control in either view of the **Domains** tab (**Move it
-here with \<provider\>** when your DNS provider supports one-click setup, or
-**Move it here** to add the record yourself) or via the takeover endpoints:
+here with \<provider\>** when your DNS provider supports one-click setup,
+**Use SiteMills nameservers** for `www.<domain>`, or **Move it here** to add the
+record yourself) or via the takeover endpoints:
 
 1. Start a transfer via one-click setup (`GET` / `POST /domain-connect/takeover`)
    so your DNS provider adds the proving record after you approve there (returning
@@ -55,9 +60,45 @@ here with \<provider\>** when your DNS provider supports one-click setup, or
    verify (`POST /takeover/verify`). `state` is `WAITING` until visible in public
    DNS, then `MOVED`: the hostname leaves the other site and attaches to this
    project (as its primary domain, or as an additional domain if a primary is
-   already set).
+   already set). SiteMills also checks waiting moves every few minutes, so the
+   move finishes once the record (or nameserver change) shows up even if nobody
+   checks; `POST /takeover/verify` then answers `MOVED`. `DELETE /takeover/{hostname}`
+   cancels a move that hasn't finished.
 3. The project that lost the hostname shows a dismissible notice in its
    **Domains** tab for 30 days (`GET /notices`, `DELETE /notices/{hostname}`).
+   If that project had started SiteMills-managed DNS for the domain and the domain
+   never switched to the SiteMills nameservers, that unused setup is removed, so
+   the new project can use SiteMills nameservers for it.
+
+With SiteMills nameservers (`www.<domain>` only), SiteMills hosts the domain's
+DNS with the verification record already in it, and manages the domain's DNS
+after the move: `POST /takeover/{hostname}/managed` starts (or resumes) the
+same DNS review as a new managed domain, `POST /takeover/{hostname}/managed/confirm`
+confirms the reviewed records and shows the two nameservers, and
+`GET /takeover/{hostname}/managed` reads the setup. Once the domain uses those
+nameservers and SiteMills' DNS provider has activated the zone (or the record is
+visible in the domain's own DNS), the move finishes (or `POST /takeover/verify`
+finishes it). While the domain already uses them but the zone isn't active yet, the
+move waits. SiteMills refuses this path when it already hosts the domain's DNS,
+or when the domain already uses the zone's nameservers before the review is
+confirmed; ask support in those cases.
+
+Every SiteMills domain uses the same two nameservers, so the change itself doesn't
+say which site it's for. SiteMills decides when the move starts instead:
+
+- Only one site at a time can wait on a domain's nameservers. That site gets the
+  domain once they change; others are refused until its wait ends.
+- A site waits on one domain at a time (`409` `NAMESERVER_MOVE_IN_PROGRESS`, with
+  the other `hostname`); cancel that move first, or add a DNS record instead.
+- A site holds the domain for 48 hours at a time (`holdEndsAt` in the setup).
+  When the hold ends, SiteMills stops checking the nameservers for it, another
+  site may start, and `GET /takeover/{hostname}/managed` answers stage
+  `HOLD_ENDED`; starting the move again (`POST /takeover/{hostname}/managed`)
+  checks at once and holds it for another 48 hours if no other site has.
+- A wait also ends when the site cancels it, or when another site proves
+  control with its own record (TXT or one-click), which then gets the domain.
+  Canceling is refused once the domain already points at SiteMills nameservers,
+  because the move is then finishing.
 
 ## API and lifecycle
 
@@ -71,8 +112,12 @@ All routes below are beneath `/api/v1/dashboard/projects/{projectId}/domains`:
 | DELETE | `/aliases/{domain}` | Disconnect an additional hostname |
 | GET / POST | `/domain-connect` | Check one-click setup availability (`?domain=...`) or start Domain Connect setup for `www.<domain>` (`{ "domain": "example.com" }`) |
 | GET / POST | `/domain-connect/takeover` | Check one-click move availability (`?domain=...`) or start moving a claimed hostname via Domain Connect (`{ "domain": "www.example.com" }`) |
-| POST | `/takeover` | Start moving a hostname held by another SiteMills site; returns a 7-day TXT challenge (`txtHost`, `txtValue`) |
-| POST | `/takeover/verify` | Check DNS for the takeover TXT record; moves the hostname once visible (`WAITING` or `MOVED`) |
+| POST | `/takeover` | Start moving a hostname held by another SiteMills site; returns a 7-day TXT challenge (`txtHost`, `txtValue`). Ends this project's nameserver move of the hostname, if any (`409` once the domain uses the SiteMills nameservers) |
+| POST | `/takeover/verify` | Check DNS for the takeover TXT record (or, with SiteMills nameservers, the delegation); moves the hostname once visible (`WAITING` or `MOVED`). SiteMills manages the domain's DNS afterwards only when the domain points at its nameservers |
+| POST | `/takeover/{hostname}/managed` | Start or resume moving `www.<domain>` with SiteMills nameservers; returns the DNS review |
+| GET | `/takeover/{hostname}/managed` | Read that move's DNS review/delegation status |
+| POST | `/takeover/{hostname}/managed/confirm` | Confirm that move's reviewed records and DNSSEC; shows the nameservers |
+| DELETE | `/takeover/{hostname}` | Cancel this project's unfinished move of the hostname (`204`); refused (`409`) once the domain points at SiteMills nameservers |
 | GET | `/notices` | List hostnames moved away from this project by their DNS owner in the last 30 days |
 | DELETE | `/notices/{hostname}` | Dismiss a domain release notice |
 | POST | `/aliases/{domain}/managed` | Prepare this domain's DNS review |
@@ -82,7 +127,10 @@ All routes below are beneath `/api/v1/dashboard/projects/{projectId}/domains`:
 | DELETE | `/aliases/{domain}/managed/records/{recordId}` | Delete an unprotected DNS record |
 
 Existing primary-domain managed DNS routes remain unchanged. Mutations require
-project write permission; status and record reads require project read access.
+project write permission; status and record reads require project read access,
+except the takeover routes: every `/takeover` route, including
+`GET /takeover/{hostname}/managed`, requires project write permission, and only
+`GET /notices` needs just read access.
 Provider bindings come from project metadata, not caller-supplied identifiers.
 Primary promotion and DNS mutations use the existing project operation lease.
 Aliases retain independent managed DNS and payment fields. Missing managed DNS
@@ -98,6 +146,10 @@ marked active after the infrastructure controller acknowledges it.
 New domain checkout may be temporarily paused in an environment when registrar
 billing is disabled (the buy button displays "Purchases paused"). Connecting an
 already-owned domain remains available while purchases are paused.
+
+If checkout can't start the payment, no payment is created and the project is
+left as it was: a domain the checkout had just added to the project is taken off
+again. A domain the project already had stays.
 
 Domain checkout verifies payment server-side (project, domain, purchase metadata,
 successful full payment, and no refund/dispute) before completing registration
