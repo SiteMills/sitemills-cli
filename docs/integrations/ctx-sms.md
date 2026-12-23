@@ -113,7 +113,8 @@ export async function sendPhoneCode(ctx, { phoneNumber }) {
     const recent = await ctx.db.collection('phone_codes').count({ phoneNumber, createdAt: { $gte: since } });
     if (recent >= 3) throw new Error('Too many codes requested. Try again in 10 minutes.');
 
-    const code = Math.floor(Math.random() * 1000000).toString().padStart(6, '0');
+    // Codes, tokens and invite links come from crypto, never Math.random: its next values can be worked out.
+    const code = (crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).toString().padStart(6, '0');
     await ctx.sms.send({
         to: phoneNumber,
         template: 'verification_code',

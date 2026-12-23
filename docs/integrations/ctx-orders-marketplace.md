@@ -6,7 +6,7 @@ Part of `docs/ctx-orders.md`. Covers seller onboarding (`createAdHocOnboardingLi
 
 - Any signed-in user (`ctx.user.email`) can onboard as a seller or landlord via `ctx.orders.createAdHocOnboardingLink`. The resulting connected account belongs to your site **and** strictly to that signed-in user.
 - Only the seller who owns an account can resume its onboarding by passing their existing `connectedAccountId`. Passing another seller's account ID rejects the request even for the site owner.
-- A user can create up to 20 new seller accounts per day per mode (`TEST` and `LIVE`), with no lifetime cap; resuming an existing account does not count toward the daily limit.
+- New seller onboarding is capped per Stripe mode (`TEST` and `LIVE`) at up to 10 new seller accounts per user per 24 hours, 50 new seller accounts per site per 24 hours, and 200 total seller accounts per site; resuming an existing account does not count toward these limits.
 - Each seller's payout schedule is shown in their Stripe Express dashboard.
 - Any visitor can check out against any seller account belonging to the current site. Passing a `connectedAccountId` from another site or wrong key mode is rejected.
 
@@ -164,3 +164,16 @@ export async function finalizeSellerPayment(ctx: any, { sessionId }: { sessionId
 
 export const routes = { finalizeSellerPayment };
 ```
+
+## 5. Seller Refunds & Caller Authorization
+
+- **Required Seller-Approval Refund Workflow:** Every marketplace site must give the **seller** (or authorized site owner/admin/billing contact) strict authority to approve or deny refunds — buyers may **only initiate a refund request**, and the seller must explicitly acknowledge it before `ctx.orders.refund` runs (see the complete `requestRefund` / `reviewRefundRequest` pattern in `docs/ctx-orders.md`):
+  1. **Buyer initiates a request (no money moves):** Verify `ctx.user` owns the order and insert a `pending` record into `ctx.db.collection('refund_requests')` with `orderId`, `paymentIntentId`, `sellerUserId`, `sellerAccountId`, `buyerEmail`, `amount`, and `reason`.
+  2. **Seller approves or denies in their dashboard:** Provide a seller refund inbox listing `pending` requests with explicit **Approve** and **Deny** actions. Verify the signed-in caller (`ctx.user`) is the owning seller (or a project owner/admin/billing contact). On **Approve**, atomically claim the `pending` request and call `ctx.orders.refund({ paymentIntentId, amount })`; on **Deny**, mark the request `denied` with a reason and do not call `ctx.orders.refund`.
+- Always verify `ctx.user` and seller/admin ownership in refund review handlers before calling `ctx.orders.refund`.
+- `ctx.orders.refund` field rules: `amount` must be a positive finite number (`<= 1,000,000,000`, at most `3` decimal places) in exact currency minor units (no sub-minor rounding). Optional `reason` must strictly be `'requested_by_customer' | 'duplicate' | 'fraudulent'` (defaults to `'requested_by_customer'` when omitted; blank strings or free-text reasons like `'Item damaged'` are rejected — store free-text notes in `ctx.db`). Optional `idempotencyKey` must be a non-empty printable ASCII string (`<= 255` chars, no CR/LF or control characters; case/underscore variants like `idempotency_key` or `IdempotencyKey` are rejected). Pass a stable key per persisted refund request ID (e.g., `'refund-' + normalizedRequestId`) so retries across requests cannot double-refund.
+- When refunding a payment taken on a seller's connected account, the runtime automatically forwards verified caller context (`ctx.user.email` for signed-in users, or verified system context for `orderWebhooks`, scheduled jobs, and queue consumers). Never pass `callerEmail`, `callerKind`, or `isSystem` in refund options.
+- Authorized callers on a seller's connected account are strictly: the seller who owns that account (`OwnerEmail`), a project owner/admin/billing contact, or verified system handlers (`orderWebhooks`, scheduled jobs, and queue consumers). Buyers, anonymous callers, and unrelated users receive HTTP 403.
+- Keep buyer-initiated refunds strictly in the seller-approval flow — never enqueue buyer refund requests to `ctx.queue` to bypass seller acknowledgement. Reserve `ctx.queue` and scheduled jobs for non-buyer operational workflows (for example, an inbound third-party HTTP webhook route runs without a signed-in user or verified system caller context, so a non-buyer operational refund triggered by a validated third-party webhook must be handed off to a `ctx.queue` consumer or scheduled job).
+- On older seller accounts, refunds require sufficient net Stripe balance (available + pending) in the order's currency and return HTTP 409 when insufficient.
+- `paymentMethodTypes` accepts only Stripe's supported Checkout payment method identifiers. On older seller accounts, slow-settling bank debits are restricted and omitted or empty `paymentMethodTypes` defaults to `['card']`.

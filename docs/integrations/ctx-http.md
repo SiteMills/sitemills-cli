@@ -49,6 +49,9 @@ All methods return:
 Notes:
 - If response `content-type` is JSON, `body` is parsed JSON.
 - Otherwise, `body` is returned as text.
+- Keep a text or JSON response under 16 MiB; a larger one may be refused with an error. Ask for less at a time: one page of results, or a part of the file with a `Range` header.
+- Send and read large files a few at a time. While a site's requests (its visitors', jobs' and rooms' together) hold more than 64 MiB, the next large ones may wait for the others to finish, and a request body that doesn't fit may be refused before anything is sent.
+- Don't send an `Accept-Encoding` header with `zstd`: such a response may be refused. Without the header, compressed responses are unpacked for you.
 - With `responseType: 'base64'`, `body` is the response's bytes as a base64 string, for binary files (an image, a model file). At most 16 MiB; a larger response is an error. Send a `Range` header (`'bytes=0-1023'`) to read part of a file: the response is `206` with just those bytes.
 
 ### A binary file, or part of one

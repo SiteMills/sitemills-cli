@@ -20,12 +20,21 @@ In the **Advanced** view, with an existing primary domain, choose **Add domain**
   the domain before your registrar uses those nameservers removes SiteMills' copy
   of its DNS, so it can be set up again later, by this site or another; once the
   domain uses them, SiteMills keeps hosting its DNS (email included) after a
-  disconnect.
+  disconnect. Deleting a project disconnects its custom domains the same way: a
+  setup that never went live (or an unpaid checkout reservation) is freed for
+  any site to set up, pending domain moves for the deleted project are removed,
+  and a domain already using SiteMills nameservers keeps its DNS records (email
+  included) until pointed elsewhere at the registrar. To keep a domain on
+  another of your sites, move it first with **Move to another site** or
+  `POST /domains/move`.
 
 Each additional domain offers **DNS settings**, when managed DNS supports its
 hostname, and the manual verification records. Existing managed DNS records can
 be viewed, added, or deleted through that domain's panel, with provider-managed
 website records protected by the provisioning service.
+
+Every connected domain is served over HTTPS. A visitor who opens an `http://`
+address is sent to the same page over `https://` (a `301`).
 
 ## Changing the preferred address
 
@@ -39,6 +48,31 @@ domain primary does not add automatic redirects or rewrite the site's canonical
 URLs, links, cookies, or third-party callback registrations. Those are separate
 site/application settings. Before disconnecting a primary that has additional
 domains, promote another domain first. This prevents orphaning the other domains.
+
+## Moving a domain to another of your sites
+
+When a domain is connected to the wrong site, move it instead of disconnecting
+and adding it again: **Move to another site** (under the main domain) or **Move**
+(on an additional domain) in the Advanced view of the **Domains** tab, or
+`POST /domains/move` with `{ "domain": "www.example.com", "targetProjectId": "..." }`.
+
+- Both sites must have the same owner, and you need developer or owner access to
+  both. To use a domain on someone else's site, add it there and prove DNS
+  control (see the next section).
+- The domain keeps its ownership record, HTTPS certificate and, when SiteMills
+  hosts its DNS, its DNS zone and records. Nothing changes at the registrar or DNS
+  provider and nothing is verified again. The other site starts serving it within
+  a few minutes, once routing picks it up.
+- It becomes the other site's main domain if that site has none, otherwise an
+  additional domain. Moving a main domain makes one of this site's additional
+  domains (a connected one first) the main domain; with none, this site is left
+  without a custom domain.
+- A domain being bought or disconnected doesn't move, and neither does one to a
+  site that is buying a domain. If the other site's domains change during the
+  move, nothing moves (`409`); try again.
+- If the other site was itself waiting to take the domain over, that move ends:
+  the domain is already there. No "moved away" notice is shown, since the same
+  owner moved it.
 
 ## Moving a domain held by another SiteMills site
 
@@ -107,6 +141,7 @@ All routes below are beneath `/api/v1/dashboard/projects/{projectId}/domains`:
 | Method | Route | Purpose |
 | --- | --- | --- |
 | POST | `/primary` | Promote an existing verified alias; body `{ "domain": "www.example.com" }` |
+| POST | `/move` | Move a main or additional domain to another site with the same owner (write access to both); body `{ "domain": "www.example.com", "targetProjectId": "..." }` |
 | POST | `/aliases` | Attach an existing hostname |
 | POST | `/aliases/{domain}/verify` | Check domain readiness |
 | DELETE | `/aliases/{domain}` | Disconnect an additional hostname |
@@ -173,6 +208,12 @@ Inspect primary domain, aliases, routing status, and whether Managed DNS is acti
 ```bash
 sitemills-cli domain PROJECT_ID
 ```
+While a domain's ownership isn't proven yet, it also shows the TXT record to add at
+your DNS provider:
+```text
+Verification:      TXT _sitemills-challenge.www.example.com -> <value>
+```
+Where SiteMills manages the domain's DNS, it adds that record itself, so none is shown.
 
 ### 2. List DNS Records
 View all current DNS records (both system-locked routing records and customer records):
@@ -226,6 +267,6 @@ sitemills-cli domain dns delete PROJECT_ID rec_12345
 ### Security & Guardrails
 - **System Record Protection**: Records essential for SiteMills platform routing (the `www` website CNAME to `customers.sitemills.com`, root apex HTTPS redirect, and `_sitemills-challenge` tokens) are marked `isSystem: true`. The CLI and backend explicitly reject attempts to modify or delete these records.
 - **Type Whitelisting**: Supported record types are strictly validated: `A`, `AAAA`, `CNAME`, `TXT`, `MX`, `CAA`, `SRV`.
-- **Reserved Name Filtering**: Challenge records (`_sitemills-challenge*`, `_acme-challenge*`) and website root targets cannot be overwritten.
+- **Reserved Name Filtering**: Challenge records (`_sitemills-challenge*`, `_acme-challenge*`, and `_cf-custom-hostname` for the website's own address) and website root targets cannot be added, overwritten or deleted.
 - **Project Authorization**: All mutations require project write permissions and use Bearer tokens stored securely in `~/.sitemills/token-https%3A%2F%2Fsitemills.com` (file permission `0o600`). Tokens are never disclosed in command logs or error outputs.
 - **Input Sanitization**: All URL parameters (`projectId`, `aliasDomain`, `recordId`) are strictly sanitized via URL encoding to prevent path traversal.

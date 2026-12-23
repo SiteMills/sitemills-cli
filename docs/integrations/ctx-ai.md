@@ -111,22 +111,23 @@ export async function onIncidentSummaryReady(ctx, params) {
 - **Start with `gemini-3-flash-lite` by default.** It is fast, works on all plans (including Free), and costs a small fraction of the thinking/flagship models — ideal for extraction, classification, summarization, drafting, and routine chat.
 - Allowed explicit values:
     - `gemini-3-flash-lite` *(default, lowest cost; only model allowed on Free tier)*
-    - `gemini-4-hydrogen` *(paid plans only; thinking model, defaults to `thinkingLevel: 'LOW'`)*
+    - `gemini-helium` *(paid plans only; thinking model, defaults to `thinkingLevel: 'LOW'`)*
     - `gemini-4-carbon` *(paid plans only; deeper reasoning model, defaults to `thinkingLevel: 'LOW'`)*
     - `gemini-4-neon` *(paid plans only; frontier reasoning model, defaults to `thinkingLevel: 'LOW'`)*
     - `gemini-3-pro` *(paid plans only; deep reasoning model)*
-    - `gemini-3.8-flash` *(paid plans only; still accepted, prefer `gemini-3-flash-lite` or `gemini-4-hydrogen` in new code)*
+    - `gemini-3.8-flash` *(paid plans only; still accepted, prefer `gemini-3-flash-lite` or `gemini-helium` in new code)*
+    - `gemini-4-hydrogen` *(paid plans only; legacy alias routed to `gemini-helium` at Helium's rates; use `gemini-helium` in new code)*
     - `gemini-4-argon` *(paid plans only; legacy alias routed to `gemini-4-neon` at Neon's rates; use `gemini-4-neon` in new code)*
 
 ## Optional Thinking Level (`thinkingLevel`)
 
-- For thinking models (`gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-neon`, `gemini-3-pro`, `gemini-3.8-flash`), pass optional `thinkingLevel: 'LOW' | 'MEDIUM' | 'HIGH'` (case-insensitive).
-- **Gemini 4 models default to `'LOW'`** when `thinkingLevel` is omitted so routine workflows do not burn large amounts of hidden thinking tokens. Only raise to `'MEDIUM'` or `'HIGH'` for complex multi-step reasoning where the extra latency and credit spend are justified.
+- For thinking models (`gemini-helium`, `gemini-4-carbon`, `gemini-4-neon`, `gemini-3-pro`, `gemini-3.8-flash`), pass optional `thinkingLevel: 'LOW' | 'MEDIUM' | 'HIGH'` (case-insensitive).
+- **Gemini Helium and Gemini 4 models default to `'LOW'`** when `thinkingLevel` is omitted so routine workflows do not burn large amounts of hidden thinking tokens. Only raise to `'MEDIUM'` or `'HIGH'` for complex multi-step reasoning where the extra latency and credit spend are justified.
 - Passing `thinkingLevel` on `gemini-3-flash-lite` is rejected with a validation error (400) because Flash-Lite is not a thinking model.
 
 ```typescript
 await ctx.ai.oneShot({
-    model: 'gemini-4-hydrogen',
+    model: 'gemini-helium',
     thinkingLevel: 'MEDIUM', // optional: 'LOW' (default for Gemini 4) | 'MEDIUM' | 'HIGH'
     prompt: 'Analyze these financial statements and flag inconsistencies...',
     callbackRoute: 'handlers/ai_callbacks.onAnalysisReady'
@@ -402,7 +403,7 @@ The dashboard AI Workflows tab surfaces per-project workflow state including:
 
 ## Anti-patterns
 
-- ❌ Picking `gemini-4-hydrogen`, `gemini-4-carbon`, or `gemini-4-neon` (or `thinkingLevel: 'HIGH'`) for routine extraction, classification, or batch processing — start with `gemini-3-flash-lite` (the default) unless deep reasoning is genuinely needed.
+- ❌ Picking `gemini-helium`, `gemini-4-carbon`, or `gemini-4-neon` (or `thinkingLevel: 'HIGH'`) for routine extraction, classification, or batch processing — start with `gemini-3-flash-lite` (the default) unless deep reasoning is genuinely needed.
 - ❌ Treating `ctx.ai.*` as synchronous request/response.
 - ❌ Returning AI completion data immediately from the enqueue handler.
 - ❌ Omitting callback route and expecting polling by default.

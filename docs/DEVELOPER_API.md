@@ -445,6 +445,14 @@ When a project is created via `sitemills-cli seed` (or imported with `seed: true
 - **Web Push Handling**: Listens to browser `push` events and displays notifications using `event.waitUntil(self.registration.showNotification(title, options))`.
 - **Notification Clicks**: The `notificationclick` event focuses an existing open tab or navigates a new window to the target URL.
 
+### Install Prompt
+The install prompt is the box that offers to install the app on a phone or tablet. On a computer, visitors install from the icon in the browser's address bar (Chrome, Edge). A site can change the box or have none:
+- **Projects with `<meta name="sitemills-install-prompt" content="off">` in `index.html`** (new React projects) show their own `src/components/InstallPrompt.tsx`, on phones. Restyle or reword that component, or make it return `null` to have no prompt. Keep the tag.
+- **Projects without the tag** show a built-in box, on phones and tablets, that isn't in the project's files. Add the tag to `index.html`'s `<head>` to remove it.
+- **A prompt of your own** uses `window.ClientAppPWA`: `installMethod` is `"prompt"` (call `promptInstall()` from a click to open the browser's dialog), `"ios-share"` (iPhone and iPad: show the steps Share, then Add to Home Screen) or `null` (can't be installed now). The window event `sitemills:installchange` fires when it changes.
+
+`pwa-client.js` is served by the platform, so a copy in the project is never used.
+
 ### Notification Best Practices
 - **Server-Side Dispatch**: Web push notifications must be dispatched from a backend handler, scheduled cron job, or the SiteMills push gateway. Do NOT use `setTimeout` or intervals inside the service worker for delayed reminders, as mobile browsers terminate or freeze service worker threads within 15–30 seconds when the screen turns off or the app is backgrounded.
 - **Delivery Urgency**: The platform push gateway sends notifications with RFC 8030 `Urgency: high` and a 24-hour TTL, ensuring notifications wake devices from low-power states (Android Doze mode and iOS low-power mode).

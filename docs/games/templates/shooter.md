@@ -34,6 +34,8 @@ The engine isn't on this page: `sitemills.json` pins game framework 1.0, and the
   <!-- SiteMills platform clients (served by the platform): window.auth, metrics -->
   <script src="/metrics-client.js"></script>
   <script src="/auth-client.js"></script>
+  <!-- This game has its own install prompt (src/components/InstallPrompt.tsx), so the platform's built-in one is off. -->
+  <meta name="sitemills-install-prompt" content="off">
   <link rel="icon" type="image/svg+xml" href="/assets/images/favicon/app-logo.svg">
 </head>
 <body>
@@ -746,6 +748,101 @@ export function App() {
 }
 ```
 
+### `src/components/InstallPrompt.tsx`
+
+```tsx
+import { useState, useSyncExternalStore } from "react"
+import { Share, X } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+
+/**
+ * Offers to install this app on the visitor's phone. It belongs to this project: restyle it or reword it. To have no
+ * install prompt, make InstallPrompt return null (src/main.tsx renders it, so keep the export). The platform shows none
+ * of its own, because index.html has <meta name="sitemills-install-prompt" content="off">.
+ */
+
+/** How long a visitor who closes it isn't asked again. */
+const HIDE_FOR_DAYS = 30
+const CLOSED_AT_KEY = "install-prompt-closed-at"
+
+/** window.ClientAppPWA is provided by the platform's pwa-client.js, loaded by index.html. */
+type InstallApi = {
+  /** "prompt": the browser can show its install dialog. "ios-share": only Safari's Share menu installs. null: neither. */
+  installMethod: "prompt" | "ios-share" | null
+  promptInstall: () => Promise<boolean>
+}
+
+function installApi(): InstallApi | undefined {
+  return (window as unknown as { ClientAppPWA?: InstallApi }).ClientAppPWA
+}
+
+function subscribe(onChange: () => void) {
+  window.addEventListener("sitemills:installchange", onChange)
+  return () => window.removeEventListener("sitemills:installchange", onChange)
+}
+
+function closedRecently() {
+  try {
+    const closedAt = Number(localStorage.getItem(CLOSED_AT_KEY))
+    return Date.now() - closedAt < HIDE_FOR_DAYS * 24 * 60 * 60 * 1000
+  } catch {
+    return false // storage is blocked in this browser
+  }
+}
+
+export function InstallPrompt() {
+  const method = useSyncExternalStore(subscribe, () => installApi()?.installMethod ?? null)
+  const [closed, setClosed] = useState(closedRecently)
+
+  if (!method || closed) return null
+
+  const close = () => {
+    setClosed(true)
+    try {
+      localStorage.setItem(CLOSED_AT_KEY, String(Date.now()))
+    } catch {
+      // storage is blocked: it stays closed until the page reloads
+    }
+  }
+
+  const install = async () => {
+    await installApi()?.promptInstall()
+    close()
+  }
+
+  return (
+    // Phones only: remove md:hidden to offer it on computers too.
+    <aside
+      aria-label="Install this app"
+      className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md animate-in items-center gap-3 rounded-xl border bg-card p-3 text-card-foreground shadow-lg fade-in slide-in-from-bottom-4 md:hidden"
+    >
+      <img src="/assets/images/favicon/app-icon-192x192.png" alt="" className="size-10 shrink-0 rounded-lg" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium">Install this app</p>
+        <p className="text-xs text-muted-foreground">
+          {method === "ios-share" ? (
+            <>
+              Tap <Share className="inline size-3.5 align-text-bottom" aria-label="Share" />, then Add to Home Screen.
+            </>
+          ) : (
+            "Open it from your home screen."
+          )}
+        </p>
+      </div>
+      {method === "prompt" && (
+        <Button size="sm" onClick={install}>
+          Install
+        </Button>
+      )}
+      <Button variant="ghost" size="icon-sm" onClick={close} aria-label="Close">
+        <X />
+      </Button>
+    </aside>
+  )
+}
+```
+
 ### `src/components/ui/button.tsx`
 
 ```tsx
@@ -962,6 +1059,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { Toaster } from "sonner"
 
 import { App } from "@/App"
+import { InstallPrompt } from "@/components/InstallPrompt"
 import "./index.css"
 
 const queryClient = new QueryClient()
@@ -972,6 +1070,7 @@ createRoot(document.getElementById("root")!).render(
       <BrowserRouter>
         <App />
         <Toaster richColors position="top-right" />
+        <InstallPrompt />
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>

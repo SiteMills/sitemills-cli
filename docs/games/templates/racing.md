@@ -34,6 +34,8 @@ The engine isn't on this page: `sitemills.json` pins game framework 1.0, and the
   <!-- SiteMills platform clients (served by the platform): window.auth, metrics -->
   <script src="/metrics-client.js"></script>
   <script src="/auth-client.js"></script>
+  <!-- This game has its own install prompt (src/components/InstallPrompt.tsx), so the platform's built-in one is off. -->
+  <meta name="sitemills-install-prompt" content="off">
   <link rel="icon" type="image/svg+xml" href="/assets/images/favicon/app-logo.svg">
 </head>
 <body>
@@ -351,11 +353,11 @@ export type Track = {
 /** What a place script is given (the services, and task). */
 type Env = EnginePlace extends (env: infer E) => unknown ? E : never
 
-/** How far along the road from a gate, and how far past the road's edge, a kart still counts as at that gate. */
-const GATE_REACH = 100
+/** How far past the road's edge a kart may cross a gate's line and still pass the gate. */
 const GATE_BESIDE = 4
 
-type Racer = { player: Player; slot: number; kart: Model; lap: number; next: number; behind: boolean; lapStart: number; finished: number | undefined; resetAt: number }
+/** `last`: where the kart was at the last tick of the race (none since it was put somewhere: on the grid, back on track). */
+type Racer = { player: Player; slot: number; kart: Model; lap: number; next: number; last: Vector3 | undefined; lapStart: number; finished: number | undefined; resetAt: number }
 
 /** An anchored block. */
 const block = (parent: Instance, name: string, size: Vector3, at: Vector3 | CFrame, color: Color3, material = Enum.Material.SmoothPlastic) => {
@@ -461,6 +463,9 @@ export const place: EnginePlace = (env) => {
 /** The race, on any track: karts, the grid and the countdown, laps by gates, places, "Back on track", the board and the HUD. */
 export const race = ({ Workspace, Players, ReplicatedStorage, StarterGui, CollectionService, DataStoreService, RunService, task }: Env, track: Track) => {
   const GATES = track.gates
+  if (GATES.length === 0) throw new Error("race needs at least one gate in track.gates")
+  // The gate after the line (0 when the track has only the line).
+  const afterLine = 1 % GATES.length
   const part = (name: string, size: Vector3, at: Vector3 | CFrame, color: Color3, material = Enum.Material.SmoothPlastic) => block(Workspace, name, size, at, color, material)
 
   // The round: its phase and the countdown are attributes on Workspace, for every page's HUD.
@@ -601,6 +606,8 @@ export const race = ({ Workspace, Players, ReplicatedStorage, StarterGui, Collec
   }
   const putKart = (racer: Racer, at: CFrame) => {
     racer.kart.PivotTo(at)
+    // Put there, it didn't drive there: no gate is passed on the way.
+    racer.last = undefined
     const chassis = racer.kart.PrimaryPart as BasePart
     chassis.AssemblyLinearVelocity = Vector3.zero
     chassis.AssemblyAngularVelocity = Vector3.zero
@@ -619,7 +626,7 @@ export const race = ({ Workspace, Players, ReplicatedStorage, StarterGui, Collec
     const taken = new Set([...racers.values()].map((r) => r.slot))
     const slot = track.grid.map((_, s) => s).find((s) => !taken.has(s))
     if (slot === undefined) return
-    const racer: Racer = { player, slot, kart: makeKart(player, slot), lap: 0, next: 1, behind: false, lapStart: now(), finished: undefined, resetAt: -9 }
+    const racer: Racer = { player, slot, kart: makeKart(player, slot), lap: 0, next: afterLine, last: undefined, lapStart: now(), finished: undefined, resetAt: -9 }
     racers.set(player, racer)
     Workspace.SetAttribute("Racers", racers.size)
     player.SetAttribute("Lap", 0)
@@ -662,24 +669,36 @@ export const race = ({ Workspace, Players, ReplicatedStorage, StarterGui, Collec
       await bestLaps.SetAsync(String(racer.player.UserId), Math.round(time * 100))
     }
   }
-  // A kart passes its next gate when it goes from behind the gate to past it, on the road there. The server works it
-  // out every tick from where the kart is, so no kart is too fast for it (a thin trigger part's Touched misses a kart
-  // that crosses it between two ticks), and a gate is no part: no page has to have it.
+  // A kart passes its next gate when, from one tick to the next, it goes from behind the gate to past it, crossing the
+  // gate's line on the road there. The server works it out every tick from where the kart was and where it is, so no
+  // kart is too fast for it (a thin trigger part's Touched misses a kart that crosses it between two ticks), nor is a
+  // driver whose poses come late and then all at once (a second of them, and the server never has the kart near the
+  // gate, only before it and past it). One tick's way can pass more than one gate (a longer wait, gates close
+  // together): past one, the rest of the way is checked against the next. And a gate is no part: no page has to have it.
   RunService.Heartbeat.Connect(() => {
     if (phase !== "Racing") return
     for (const racer of racers.values()) {
       if (racer.finished !== undefined) continue
-      const gate = GATES[racer.next]
-      const to = (racer.kart.PrimaryPart as BasePart).Position.sub(gate.at)
-      const ahead = to.X * gate.along.X + to.Z * gate.along.Z
-      const beside = Math.abs(to.X * gate.along.Z - to.Z * gate.along.X)
-      const near = Math.abs(ahead) < GATE_REACH && beside < track.width / 2 + GATE_BESIDE && Math.abs(to.Y) < 12
-      if (near && ahead >= 0 && racer.behind) {
-        racer.behind = false
+      const at = (racer.kart.PrimaryPart as BasePart).Position
+      let from = racer.last
+      racer.last = at
+      for (let passed = 0; from && passed < GATES.length; passed++) {
+        const gate = GATES[racer.next]
+        // Studs past the gate's line, along the road (behind it: less than 0).
+        const ahead = (p: Vector3) => (p.X - gate.at.X) * gate.along.X + (p.Z - gate.at.Z) * gate.along.Z
+        const was = ahead(from)
+        const is = ahead(at)
+        if (!(was < 0 && is >= 0)) break
+        // Where it crossed the line: on the road there, not round the end of the gate or over it.
+        const crossed = from.Lerp(at, was / (was - is))
+        const to = crossed.sub(gate.at)
+        const beside = Math.abs(to.X * gate.along.Z - to.Z * gate.along.X)
+        if (beside >= track.width / 2 + GATE_BESIDE || Math.abs(to.Y) >= 12) break
         racer.next = (racer.next + 1) % GATES.length
         // The gate it passed was the line: a lap.
-        if (racer.next === 1 % GATES.length) void lapDone(racer)
-      } else racer.behind = near && ahead < 0
+        if (racer.next === afterLine) void lapDone(racer)
+        from = crossed
+      }
     }
   })
 
@@ -691,7 +710,9 @@ export const race = ({ Workspace, Players, ReplicatedStorage, StarterGui, Collec
     const racer = racers.get(player)
     if (!racer || phase !== "Racing" || now() - racer.resetAt < 2) return
     racer.resetAt = now()
-    putKart(racer, kartAt(GATES[(racer.next + GATES.length - 1) % GATES.length]))
+    const gate = GATES[(racer.next + GATES.length - 1) % GATES.length]
+    // Put the kart slightly past the gate so suspension settling doesn't drift behind the line and re-trigger it.
+    putKart(racer, kartAt({ at: gate.at.add(gate.along), along: gate.along }))
   })
 
   // The round ---------------------------------------------------------------------------------------------------------
@@ -734,8 +755,8 @@ export const race = ({ Workspace, Players, ReplicatedStorage, StarterGui, Collec
       raceStart = now()
       for (const racer of racers.values()) {
         racer.lap = 0
-        racer.next = 1
-        racer.behind = false
+        racer.next = afterLine
+        racer.last = undefined
         racer.lapStart = raceStart
       }
       hold(false)
@@ -925,6 +946,101 @@ export function App() {
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Suspense>
+  )
+}
+```
+
+### `src/components/InstallPrompt.tsx`
+
+```tsx
+import { useState, useSyncExternalStore } from "react"
+import { Share, X } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+
+/**
+ * Offers to install this app on the visitor's phone. It belongs to this project: restyle it or reword it. To have no
+ * install prompt, make InstallPrompt return null (src/main.tsx renders it, so keep the export). The platform shows none
+ * of its own, because index.html has <meta name="sitemills-install-prompt" content="off">.
+ */
+
+/** How long a visitor who closes it isn't asked again. */
+const HIDE_FOR_DAYS = 30
+const CLOSED_AT_KEY = "install-prompt-closed-at"
+
+/** window.ClientAppPWA is provided by the platform's pwa-client.js, loaded by index.html. */
+type InstallApi = {
+  /** "prompt": the browser can show its install dialog. "ios-share": only Safari's Share menu installs. null: neither. */
+  installMethod: "prompt" | "ios-share" | null
+  promptInstall: () => Promise<boolean>
+}
+
+function installApi(): InstallApi | undefined {
+  return (window as unknown as { ClientAppPWA?: InstallApi }).ClientAppPWA
+}
+
+function subscribe(onChange: () => void) {
+  window.addEventListener("sitemills:installchange", onChange)
+  return () => window.removeEventListener("sitemills:installchange", onChange)
+}
+
+function closedRecently() {
+  try {
+    const closedAt = Number(localStorage.getItem(CLOSED_AT_KEY))
+    return Date.now() - closedAt < HIDE_FOR_DAYS * 24 * 60 * 60 * 1000
+  } catch {
+    return false // storage is blocked in this browser
+  }
+}
+
+export function InstallPrompt() {
+  const method = useSyncExternalStore(subscribe, () => installApi()?.installMethod ?? null)
+  const [closed, setClosed] = useState(closedRecently)
+
+  if (!method || closed) return null
+
+  const close = () => {
+    setClosed(true)
+    try {
+      localStorage.setItem(CLOSED_AT_KEY, String(Date.now()))
+    } catch {
+      // storage is blocked: it stays closed until the page reloads
+    }
+  }
+
+  const install = async () => {
+    await installApi()?.promptInstall()
+    close()
+  }
+
+  return (
+    // Phones only: remove md:hidden to offer it on computers too.
+    <aside
+      aria-label="Install this app"
+      className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md animate-in items-center gap-3 rounded-xl border bg-card p-3 text-card-foreground shadow-lg fade-in slide-in-from-bottom-4 md:hidden"
+    >
+      <img src="/assets/images/favicon/app-icon-192x192.png" alt="" className="size-10 shrink-0 rounded-lg" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium">Install this app</p>
+        <p className="text-xs text-muted-foreground">
+          {method === "ios-share" ? (
+            <>
+              Tap <Share className="inline size-3.5 align-text-bottom" aria-label="Share" />, then Add to Home Screen.
+            </>
+          ) : (
+            "Open it from your home screen."
+          )}
+        </p>
+      </div>
+      {method === "prompt" && (
+        <Button size="sm" onClick={install}>
+          Install
+        </Button>
+      )}
+      <Button variant="ghost" size="icon-sm" onClick={close} aria-label="Close">
+        <X />
+      </Button>
+    </aside>
   )
 }
 ```
@@ -1145,6 +1261,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { Toaster } from "sonner"
 
 import { App } from "@/App"
+import { InstallPrompt } from "@/components/InstallPrompt"
 import "./index.css"
 
 const queryClient = new QueryClient()
@@ -1155,6 +1272,7 @@ createRoot(document.getElementById("root")!).render(
       <BrowserRouter>
         <App />
         <Toaster richColors position="top-right" />
+        <InstallPrompt />
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>

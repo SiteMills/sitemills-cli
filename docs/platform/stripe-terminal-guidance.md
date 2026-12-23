@@ -114,7 +114,7 @@ SiteMills is designed from the ground up as a **multi-tenant platform** using St
 
 #### Model 2: Nested Sub-Merchant Multi-Tenancy (Food Court / Multi-Vendor Marketplace)
 * **Who it is for**: Platforms where one SiteMills app hosts multiple distinct restaurants or vendors who each receive their own payouts.
-* **How it works**: Signed-in vendors onboard dynamically via `ctx.orders.createAdHocOnboardingLink({ email: ctx.user.email, ... })` (up to 20 new seller accounts per user per site per day; only that seller can resume onboarding), which returns a `connectedAccountId` recorded for this project and saved to your database (`ctx.db`).
+* **How it works**: Signed-in vendors onboard dynamically via `ctx.orders.createAdHocOnboardingLink({ email: ctx.user.email, ... })` (up to 10 new seller accounts per user per site per 24 hours, 50 per site per 24 hours, and 200 total per site per mode; only that seller can resume onboarding, and resuming an existing account does not count toward these limits), which returns a `connectedAccountId` recorded for this project and saved to your database (`ctx.db`).
 * **Code in `ctx.orders`**: Pass the specific vendor's `connectedAccountId` (must be one of this project's recorded accounts in the active mode):
   ```typescript
   // 1. Fetch connection token scoped to this specific vendor
