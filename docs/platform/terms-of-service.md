@@ -11,7 +11,7 @@ SiteMills provides an AI-assisted application development and cloud hosting plat
 - **100% User Ownership**: You retain full, exclusive ownership of all custom source code, UI logic, stylesheets, database schemas, and media assets generated for your projects through your prompts and uploaded files.
 - **Export & Self-Hosting**: You may export your complete project code and database records at any time via 1-click ZIP export in the dashboard or through the SiteMills CLI (`sitemills export`), and self-host on third-party infrastructure without restriction or licensing fees.
 - **Non-Exclusivity of AI Output**: Generative AI models are probabilistic. Standard code patterns and similar architecture produced for different users based on similar prompts do not constitute copyright infringement or confer exclusive ownership over standard library patterns.
-- **Upstream Foundation Models**: You must comply with applicable foundation model policies (Google Cloud Vertex AI, Anthropic, OpenAI).
+- **Upstream Foundation Models**: You must comply with applicable foundation model policies (Google's for the Gemini API, and fal.ai's for generated 3D models).
 
 ## 3. Acceptable Use & Policy Enforcement
 
@@ -49,4 +49,6 @@ When SiteMills suspends a project, it tells the project's owner and developers w
 
 ## 8. Support & Compliance Contact
 
-Abuse reports and DMCA takedown notices go to `abuse@sitemills.com`. Other inquiries go to `support@sitemills.com`.
+Anyone can report a site at `https://sitemills.com/report`, with or without an account. A person reviews every report. We don't tell the people behind the site who reported it, except that a copyright notice is passed on to them with the sender's details. Knowingly false reports, and floods of reports, break the terms.
+
+DMCA takedown notices, and reports the form doesn't fit, go to `abuse@sitemills.com`. Other inquiries go to `support@sitemills.com`.

@@ -124,7 +124,7 @@ await ctx.storage.delete('asset_or_key');
 ```
 
 Notes:
-- `list(prefix, limit)` returns newest-first.
+- `list(prefix, limit)` returns newest-first: `{ id, key, url, contentType, sizeBytes, createdAt }` for each file. `createdAt` is when it was stored, as ISO text (left out if that isn't known). `getMetadata` gives it too.
 - `limit` is capped at 1000.
 - `delete(idOrKey)` removes the file's record from this data scope and deletes the stored file, unless a saved version or another record still uses it (copies share files). It returns `{ deleted: false }` when there's no such file.
 

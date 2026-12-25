@@ -97,6 +97,8 @@ sdk.onRealtime('chat', async (ctx, message) => {
 
 ## ctx.realtime Methods
 
+A message can have at most 1,048,576 characters as JSON (about 1 MB). A longer one fails with "This realtime message is too long": save what it holds, and send its id.
+
 ### broadcast(channel, event, data)
 Send a message to ALL connected clients subscribed to the channel.
 

@@ -2,6 +2,8 @@
 
 Use `ctx.ai` to enqueue asynchronous AI jobs from backend handlers.
 
+> **Paid plans only:** `ctx.ai` isn't included in the Free plan. On a Free project, in every environment including the Working Draft, every call throws an error whose message starts with `integration_requires_paid_plan:`. Tell the user the feature needs the Basic plan or higher; upgrading takes effect on the next call.
+
 Platform behavior:
 - Requests are queued asynchronously, not executed inline in the handler.
 - Completed AI work invokes your callback handler route in the SiteMills Sandbox.
@@ -108,16 +110,16 @@ export async function onIncidentSummaryReady(ctx, params) {
 ## Default model + supported models
 
 - If `model` is omitted (or blank), runtime defaults to `gemini-3-flash-lite`.
-- **Start with `gemini-3-flash-lite` by default.** It is fast, works on all plans (including Free), and costs a small fraction of the thinking/flagship models — ideal for extraction, classification, summarization, drafting, and routine chat.
+- **Start with `gemini-3-flash-lite` by default.** It is fast and costs a small fraction of the thinking/flagship models — ideal for extraction, classification, summarization, drafting, and routine chat.
 - Allowed explicit values:
-    - `gemini-3-flash-lite` *(default, lowest cost; only model allowed on Free tier)*
-    - `gemini-helium` *(paid plans only; thinking model, defaults to `thinkingLevel: 'LOW'`)*
-    - `gemini-4-carbon` *(paid plans only; deeper reasoning model, defaults to `thinkingLevel: 'LOW'`)*
-    - `gemini-4-neon` *(paid plans only; frontier reasoning model, defaults to `thinkingLevel: 'LOW'`)*
-    - `gemini-3-pro` *(paid plans only; deep reasoning model)*
-    - `gemini-3.8-flash` *(paid plans only; still accepted, prefer `gemini-3-flash-lite` or `gemini-helium` in new code)*
-    - `gemini-4-hydrogen` *(paid plans only; legacy alias routed to `gemini-helium` at Helium's rates; use `gemini-helium` in new code)*
-    - `gemini-4-argon` *(paid plans only; legacy alias routed to `gemini-4-neon` at Neon's rates; use `gemini-4-neon` in new code)*
+    - `gemini-3-flash-lite` *(default, lowest cost)*
+    - `gemini-helium` *(thinking model, defaults to `thinkingLevel: 'LOW'`)*
+    - `gemini-4-carbon` *(deeper reasoning model, defaults to `thinkingLevel: 'LOW'`)*
+    - `gemini-4-neon` *(frontier reasoning model, defaults to `thinkingLevel: 'LOW'`)*
+    - `gemini-3-pro` *(deep reasoning model)*
+    - `gemini-3.8-flash` *(still accepted, prefer `gemini-3-flash-lite` or `gemini-helium` in new code)*
+    - `gemini-4-hydrogen` *(legacy alias routed to `gemini-helium` at Helium's rates; use `gemini-helium` in new code)*
+    - `gemini-4-argon` *(legacy alias routed to `gemini-4-neon` at Neon's rates; use `gemini-4-neon` in new code)*
 
 ## Optional Thinking Level (`thinkingLevel`)
 
@@ -134,11 +136,11 @@ await ctx.ai.oneShot({
 });
 ```
 
-## Billing, Free-tier limits, and runtime credits
+## Billing, plans, and runtime credits
 
 - **Credit rate**: Each completed `ctx.ai` call charges **3× the model's token cost** in runtime credits plus a fixed **0.05 credit** infra surcharge (`$0.0005`).
 - **No grace overdraft**: `ctx.ai` requires a positive runtime credit balance (`> 0` and at least the estimated minimum cost of the prompt). Runtime grace overdraft does not cover `ctx.ai` — enqueues fail with HTTP `402` (`FAILED_INSUFFICIENT_CREDITS`) when credits are exhausted, and queued workflows also stop before invoking the model if the balance runs out.
-- **Free tier limits**: Free projects may use `gemini-3-flash-lite` only (paid models fail with HTTP `403` `FAILED_MODEL_REQUIRES_PAID_PLAN`), up to **$0.25/UTC month** in actual model + infra spend (HTTP `402` `FAILED_FREE_AI_LIMIT_REACHED`), and at most **3 concurrent in-flight AI workflows** (HTTP `429` `FAILED_FREE_AI_CONCURRENCY_LIMIT`).
+- **Free plan**: `ctx.ai` isn't available, with any model. A workflow still queued when a project moves to Free isn't run: it's marked `FAILED` with reason `integration_requires_paid_plan`, and its callback isn't called.
 
 ## Optional Google Search Grounding
 

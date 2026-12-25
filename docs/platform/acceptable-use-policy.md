@@ -45,6 +45,10 @@ Project owners are strictly and directly responsible for all code, content, tran
 
 Failing to maintain active moderation or passively tolerating illicit activity constitutes a material breach and results in immediate project suspension.
 
+## 3. Reporting a Site
+
+Anyone can report a site hosted on SiteMills that breaks this policy at `https://sitemills.com/report`, with or without an account. A person reviews every report, and we don't tell the people behind the site who reported it. Copyright (DMCA) notices go to `abuse@sitemills.com`.
+
 ## Related Platform Guides
 
 - [Terms of Service](terms-of-service.md): Complete contractual agreement, code ownership, and billing terms.

@@ -4,9 +4,8 @@ This guide maps common dashboard requests to automation support and modular UI n
 
 ## Automation-Ready Operations
 
-- Environment variable catalog and resolution checks (`agent.dashboard.env.*`).
-- Environment variable create, update, and delete actions.
-- Team member/invite listing, invitation, role update, and removal (`agent.dashboard.permissions.*`).
+- Environment variable catalog and resolution checks (`agent.dashboard.env.list`, `agent.dashboard.env.getResolved`).
+- Team member and invite listing (`agent.dashboard.permissions.listMembers`).
 - Project credit balance and tier summary inspection (`agent.project.getCredits`, `agent.project.getBillingSummary`).
 - Owner storefront order summaries (`agent.project.getOrdersReport`).
 - Project metrics queries for visitor/traffic analysis (`agent.project.metrics.*`).
@@ -51,6 +50,8 @@ When a user asks how to perform a task that requires direct dashboard interactio
 | **Settings** | Renaming a project (`Project Name`) | [`docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`](docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md) |
 | **Settings** | Changing a project's site address (`Site Address`) | [`docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`](docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md) |
 | **Settings** | Letting AI assistants use the live site, and its daily call limit (`AI assistants`) | [`docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`](docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md) |
+| **Settings** | Adding, changing or deleting an environment variable or secret (`API Keys`) | [`docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`](docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md) |
+| **Settings** | Inviting or removing a collaborator, or changing their role (`Team Members`) | [`docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`](docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md) |
 | **Support** | Contacting SiteMills support & viewing support cases (`/support`) | [`docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`](docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md) |
 | **Danger Zone** | Permanently deleting a project or user account | [`docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md`](docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md) |
 | **Payments** | Stripe Connect KYC onboarding & banking setup | [`docs/sitemills-platform/ui-guides/stripe-payments-setup.md`](docs/sitemills-platform/ui-guides/stripe-payments-setup.md) |

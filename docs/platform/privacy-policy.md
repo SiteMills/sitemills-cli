@@ -28,12 +28,14 @@ This document summarizes SiteMills Inc.'s Privacy Policy, data protection practi
 
 ## 4. Google Workspace Integrations
 
-SiteMills supports optional Google Workspace connections for project owners. Connections are scoped per user, project, and environment:
+The owner of a project can connect their Google account to a website built with SiteMills. Each service is optional and connected separately. A connection belongs to one project, one website environment and the owner who made it. The full text is section 3 of the published Privacy Policy (`/privacy#google`):
 
-- **Google Calendar**: Used only to identify the account, list calendars, and manage events explicitly requested by the user. Tokens are stored encrypted on SiteMills servers with short-lived tokens in private memory. Calendar data is never used for advertising or sent to AI model providers for training.
-- **Google Drive, Docs & Sheets**: Scoped strictly to `drive.file` permissions (limited only to files created by or explicitly selected for SiteMills, not the user's entire Drive).
-- **Gmail**: Not enabled by default. Does not request full inbox read/modify access.
-- **Revocation**: Users can disconnect Google Workspace from dashboard settings or revoke access at any time via their Google Account permissions page.
+- **Docs, Sheets and Drive** (`drive.file`): the website creates files, and sees and changes only the ones it created. It can't see the rest of the Drive or the files the owner's other websites created.
+- **Google Calendar** (`calendar.calendarlist.readonly`, `calendar.events.owned`): list the calendars, and see, add, change and delete events on calendars the owner owns.
+- **Gmail sending** (`gmail.send`): send email from the owner's address. SiteMills doesn't ask for permission to read, change or delete mail.
+- **Use**: only for what the website does with the connected services. Google user data isn't sold, used for advertising, or used to develop, improve or train AI models.
+- **Storage**: the long-lived authorization token is stored encrypted on SiteMills servers, short-lived access tokens stay in a private cache for up to an hour. Events, files and emails pass through to and from Google without copies being kept.
+- **Revocation**: disconnecting in Project Settings, another owner connecting theirs, or deleting the project deletes the stored tokens. The permission itself can be withdrawn on the Google Account's third-party connections page.
 
 ## 5. GitHub Integration
 
@@ -41,7 +43,7 @@ SiteMills supports an optional GitHub connection. Each user connects their own G
 
 - **Data received**: the GitHub account identifier and username, the repositories accessible through the App, and for repositories added to a project the files, history and metadata the agent or website reads, plus issues and pull requests created on request. Commit author email addresses are not returned or stored.
 - **Storage**: authorization tokens encrypted on SiteMills servers; single-repository access tokens in a private encrypted expiring cache; never in website code, the browser or the agent. Website reads cached encrypted for about a minute; the agent's pull request proposals keep file contents at most two days, deleted once opened or discarded.
-- **AI processing**: repository content the agent reads is processed by AI model providers to perform the requested task, with zero data retention for training. Repository content that an AI assistant connected to SiteMills (for example through MCP) reads goes to that assistant and its provider under their terms.
+- **AI processing**: repository content the agent reads is processed by AI model providers to perform the requested task, and is not used to train models. Repository content that an AI assistant connected to SiteMills (for example through MCP) reads goes to that assistant and its provider under their terms.
 - **Access**: only the project owner adds repositories, changes what they allow, and opens the agent's pull requests. Staff support access does not include repository content.
 - **Revocation**: remove a repository, disconnect GitHub in Project Settings → GitHub, or revoke SiteMills in GitHub settings at any time. Deleting the SiteMills account also removes its GitHub connection, the stored tokens and the repositories it added to projects; the SiteMills GitHub App stays installed on GitHub until removed there.
 
@@ -51,7 +53,7 @@ SiteMills works with vetted infrastructure and platform subprocessors:
 
 - **Stripe**: Payment processing and billing subscriptions (PCI-DSS Level 1).
 - **Cloudflare**: Global edge proxy, DDoS mitigation, CDN media delivery, and SSL management.
-- **AI Model Providers**: Google Cloud Vertex AI, Anthropic, and OpenAI under enterprise agreements with zero data-retention for training.
+- **AI Model Providers**: Google (Gemini API), under Google's terms for paid services. Google does not use prompts or responses to improve its products. It logs them for a limited time to detect abuse, keep its services secure and meet legal requirements, and it stores requests that use Google Search for 30 days. Generating a 3D model sends the picture it is made from to fal.ai, which stores the request and its result for 90 days by default.
 - **MongoDB**: Encrypted database clustering for Collections DB.
 
 ## 7. SiteMills Staff Access to Projects and Data
@@ -81,7 +83,7 @@ Every staff access above, allowed or refused, is recorded in an access log that 
 ## 8. User Rights & Data Portability
 
 - **Export**: Users can export all code, database documents, and uploaded media at any time from the dashboard or via the SiteMills CLI.
-- **Deletion**: Deleting a project removes its runtime containers, database collections, storage objects, and environment secrets. If an abuse report names a deleted project, its stored files (uploads and media) are taken offline and kept until the report is resolved and for 30 days after, and, for a report of child sexual abuse material, for at least one year; they are then deleted automatically. Users can also permanently delete their SiteMills account at any time in **Account Settings → Danger Zone → Delete Account**, which deletes all solo projects they own, deletes their personal support cases (with their message history and read markers) and removes their account from other cases' participants, cancels active subscriptions, removes collaborator access from shared projects, removes them from the user lists of other people's sites they signed in to and removes every app role any site gave their email address, releases their `@username` handle, and revokes all sessions (if the user owns projects with active collaborators, those projects must first be transferred, have their collaborators removed, or be deleted).
+- **Deletion**: Deleting a project removes its runtime containers, database collections, storage objects, and environment secrets. If an abuse report names a deleted project, its stored files (uploads and media) are taken offline and kept until the report is resolved and for 30 days after, and, for a report of child sexual abuse material, for at least one year; they are then deleted automatically. Users can also permanently delete their SiteMills account at any time in **Account Settings → Account Management → Delete Account**, which deletes all solo projects they own, deletes their personal support cases (with their message history and read markers) and removes their account from other cases' participants, cancels active subscriptions, removes collaborator access from shared projects, removes them from the user lists of other people's sites they signed in to and removes every app role any site gave their email address, releases their `@username` handle, and revokes all sessions (if the user owns projects with active collaborators, those projects must first be transferred, have their collaborators removed, or be deleted).
 - **Staff access records**: The record of staff access to projects and account details is kept for one year, then deleted.
 
 ## Related Platform Policies

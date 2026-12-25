@@ -23,7 +23,7 @@ const result = await ctx.push.send({ recipient: 'user:' + verifiedUserId, catego
 
 - **Device limit:** Up to 10 active devices per identity (`user:<id>` or `guest:<id>`) per project and data scope.
 - **Send rate limit:** Up to 60 `ctx.push.send` calls per minute per project and environment. Exceeding the limit throws `'Push notification rate limit exceeded. Try again shortly.'`.
-- **Allowed endpoints:** HTTPS endpoints on `fcm.googleapis.com`, `web.push.apple.com`, and `updates.push.services.mozilla.com` only (default port, no credentials or fragment); all other URLs throw `'Unsupported push provider.'`.
+- **Allowed endpoints:** HTTPS endpoints on `fcm.googleapis.com` (Chrome), `web.push.apple.com` (Safari), `updates.push.services.mozilla.com` (Firefox), and `*.notify.windows.com` (Edge on Windows) only (default port, no credentials or fragment); all other URLs throw `'Unsupported push provider.'`.
 - **Encryption keys:** `keys.p256dh` (87–88 base64url chars) and `keys.auth` (22–24 base64url chars) from `PushSubscription.toJSON().keys`.
 - **Destinations & lock-screen privacy:** `path` must be a relative same-origin path starting with `/` (not `//`, max 1000 chars, defaults to `'/#workspace'`). Notifications send a generic lock-screen message (`title` and `body`), never customer chat text or PII.
 - **Delivery:** 5-second timeout and 5-minute TTL. Expired (`404`/`410`) subscriptions are pruned automatically. Delivery results return `{ delivered, failed, enabled }`; provider errors never log endpoint credentials.

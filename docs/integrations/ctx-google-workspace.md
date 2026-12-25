@@ -9,7 +9,13 @@ remain protected by SiteMills and are never sent to your website.
 
 - Authorization is started from the SiteMills dashboard for a specific project
   and site environment.
-- If authorization expires or fails, restart **Connect Google** from Settings.
+- Services are connected one by one: Drive with Docs and Sheets, Calendar, and
+  Gmail sending. On sitemills.com, Drive, Docs and Sheets can be connected now.
+  Calendar and Gmail sending follow once Google has approved SiteMills for them;
+  Project Settings shows what can be connected and what is coming later.
+- If authorization expires or fails, connect the service again in Project Settings.
+- A site gets only the services connected for it, also when the same person
+  connected others for another site.
 - Project Settings includes a read-only **Test Calendar connection** action.
   It retrieves the first calendar-list page and changes no events.
 - Google refresh tokens remain server-side and are never passed to generated
@@ -19,10 +25,11 @@ remain protected by SiteMills and are never sent to your website.
   Google account owns.
 - Dashboard and generated-site Drive file listing/creation, Docs
   creation/batch updates, and Sheets creation/value append/update are available
-  through the central service and use only `drive.file`. Google Picker is not
-  available yet. Gmail send-only is an explicit backend capability using
-  `gmail.send`; it is not requested by the normal connection flow and must not
-  be enabled without the separate sensitive-scope review.
+  through the central service and use only `drive.file`. A site environment lists
+  and changes only the files it made itself. Files of the owner's other sites, of
+  this site's other environments or made in Google are refused like files that
+  don't exist (404). Google Picker is not available yet. Gmail access is send-only
+  (`gmail.send`): SiteMills can't read mail.
 
 ## Runtime methods
 
@@ -41,9 +48,11 @@ await ctx.googleWorkspace.sheets.update({ spreadsheetId, range, body });
 await ctx.googleWorkspace.gmail.send({ to, subject, body });
 ```
 
-The project environment must have exactly one active Google connection. The
-Working Draft and checkpoints cannot borrow a DEV, STAGING, or PROD connection. The Gmail method is
-available only after the connection has separately granted `gmail.send`.
+A site environment works with one Google account: the one a project owner
+connected last, and only while that person owns the project. Deleting the project
+deletes its connections. The Working Draft and checkpoints cannot borrow a DEV,
+STAGING, or PROD connection. The Gmail method is available only after the
+connection has separately granted `gmail.send`.
 
 ## Safety rules
 
@@ -58,8 +67,8 @@ safe fixed messages and must not expose tokens or raw authorization responses.
 ## Setup and test
 
 1. Open Project Settings → Google Workspace and select the website environment.
-2. Connect the intended Google account and review the requested permissions.
-3. Use **Test Calendar connection** to confirm read access without changing events.
+2. Press **Connect** for the service you need, choose the Google account and review the requested permissions. Add other services the same way.
+3. Use **Test Drive access** or **Test Calendar connection** to confirm access without changing anything.
 4. Build a protected project handler using the methods above. Test changes with a disposable event or app-created document before using real data.
 
 For missing permissions, reconnect and grant the capability your feature requires.

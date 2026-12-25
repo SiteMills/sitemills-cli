@@ -2,6 +2,8 @@
 
 The backend runtime exposes `ctx.orders` for project-level Stripe Connect setup, hosted checkout, live order inspection, refunds, subscription portals, and hardware reader onboarding.
 
+> **Paid plans only:** `ctx.orders` isn't included in the Free plan. On a Free project, in every environment including the Working Draft, these calls throw an error whose message starts with `integration_requires_paid_plan:`. Tell the user the feature needs the Basic plan or higher; upgrading takes effect on the next call. `getSession`, `getOrder`, `listOrders`, `getOrderHistory`, `getStatus`, `getSubscription`, `cancelSubscription`, `createBillingPortal`, `refund`, `expireCheckout`, `listPromoCodes` and `deactivatePromoCode` keep working on Free, and order events are still delivered, so a project that moved down to Free can look up, refund and cancel what it already sold.
+
 Read the focused topic page that matches your task before implementing a specific workflow:
 - Checkout sessions, taxes, shipping, discounts, custom fields, expiration, and receipt fields: `docs/ctx-orders-checkout.md`
 - Promotion codes (`createPromoCode`, `listPromoCodes`, `deactivatePromoCode`): `docs/ctx-orders-promos.md`

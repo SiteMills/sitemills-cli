@@ -2,6 +2,8 @@
 
 The backend runtime exposes `ctx.email` so handlers can send outbound emails.
 
+> **Paid plans only:** `ctx.email` isn't included in the Free plan. On a Free project, in every environment including the Working Draft, every call throws an error whose message starts with `integration_requires_paid_plan:`. Tell the user the feature needs the Basic plan or higher; upgrading takes effect on the next call.
+
 Delivery routing:
 - `ctx.email.send(...)` in a server handler
 - Dispatches transactional emails via configured platform OAuth credentials

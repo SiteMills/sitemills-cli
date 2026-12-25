@@ -2,6 +2,8 @@
 
 The backend runtime exposes `ctx.sms` so handlers (`server/handlers/*.ts`) and jobs can text customers. Messages come from the platform's toll-free number (**`1-866-MILLS-02`** / `+1-866-645-5702`).
 
+> **Paid plans only:** `ctx.sms` isn't included in the Free plan. On a Free project, in every environment including the Working Draft, every call throws an error whose message starts with `integration_requires_paid_plan:`. Tell the user the feature needs the Basic plan or higher; upgrading takes effect on the next call.
+
 **SMS is template-based and one-way.** The platform writes every message, and handlers choose a template and pass in its values. Free-form text (`body`, `message`, `text`), custom senders (`from`) and callback URLs are rejected with an error. Recipients' replies are **not** delivered to your project, so never ask recipients to "reply YES" or to text back. The platform handles the standard STOP/HELP keywords.
 
 ## Capabilities

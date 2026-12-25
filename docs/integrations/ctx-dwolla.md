@@ -2,6 +2,8 @@
 
 The backend runtime exposes `ctx.dwolla` for ACH bank transfer processing, landlord/merchant multi-bank routing, and bank account verification.
 
+> **Paid plans only:** `ctx.dwolla` isn't included in the Free plan. On a Free project, in every environment including the Working Draft, these calls throw an error whose message starts with `integration_requires_paid_plan:`. Tell the user the feature needs the Basic plan or higher; upgrading takes effect on the next call. `getTransfer` keeps working on Free, so a transfer already started can be followed.
+
 > **Bring Your Own Keys (Keystore Required):** SiteMills does not provide shared platform Dwolla credentials. Every project using `ctx.dwolla` must configure its own Dwolla API credentials in the project **Keystore** (`ctx.env`). At runtime, `ctx.dwolla` automatically reads your keys from Keystore for the active environment (`DEV`, `STAGING`, or `PROD`, with `GLOBAL` fallback).
 
 Use this when your app needs to:

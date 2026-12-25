@@ -2,6 +2,12 @@
 
 Open the project's **Domains** tab. The tab opens on the **Simple** view: enter a domain you own and click **Connect**. When your domain's DNS provider supports one-click setup (Domain Connect), SiteMills offers **Connect with \<provider\>** first so you can sign in at your provider and approve the two records for `www.<domain>` while keeping email and other records as they are (or choose **Change nameservers instead**). Otherwise, confirm that existing records such as email are kept and DNSSEC is off, then switch the two nameservers at your registrar — SiteMills names your registrar and links to its nameserver instructions; registrars that do not allow custom nameservers use DNS records in **Advanced** instead. Switch to the **Advanced** view for external DNS records, additional domains, subdomains, and primary-domain switching (the tab remembers your last choice).
 
+To connect another address under your domain as the site's first one, such as
+`shop.example.com`, enter it in full in either view. SiteMills shows the TXT and
+CNAME records to add for it at your DNS provider; the rest of the domain, email
+included, stays as it is. One-click setup, SiteMills nameservers, and buying are
+for a whole domain and its `www` address.
+
 In the **Advanced** view, with an existing primary domain, choose **Add domain**:
 
 - **Buy a new domain** opens search and checkout above the workspace. Search
@@ -10,7 +16,9 @@ In the **Advanced** view, with an existing primary domain, choose **Add domain**
 - **Connect a domain I own → Keep my DNS provider** attaches an additional
   hostname such as `www.example.com`. Add the displayed TXT and CNAME records
   at your current DNS provider, then use **Check** to verify ownership, HTTPS,
-  and website routing. Manual root-domain attachment is not supported.
+  and website routing. Once both are in place, the HTTPS certificate is issued
+  without further records, usually within a few minutes. Manual root-domain
+  attachment is not supported.
 - **Connect a domain I own → Let SiteMills manage DNS** accepts your registered
   domain, attaches `www`, and opens the existing managed DNS review. Compare the
   discovered records against your old provider, including email and subdomains;

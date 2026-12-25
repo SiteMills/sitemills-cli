@@ -154,10 +154,10 @@ Sections and capabilities:
 - `General`: project name (owners and developers can rename the project; the name is display text only and does not change the project ID or site address), site address (owners and developers can change `<site-address>.sitemills.com`; old addresses stay reserved for the project and keep serving the site, up to 3 old addresses), project visibility, and search-engine indexing toggles.
 - `Branding`: upload/remove project banner (center-cropped and optimized).
 - `Payments`: Stripe Connect setup, mode selection (`Sandbox` or `Production`), onboarding status.
-- `API Keys`: create/delete environment keys, check which value each environment resolves to, descriptions, audit metadata.
-- `Team Members`: invite users, update member role, remove member (permission-gated).
+- `API Keys`: enter the project's Stripe, GoDaddy, Plaid and Dwolla keys for DEV, STAGING and PROD. For any other key, use the secrets form in the AI chat or `sitemills-cli env-set`. `sitemills-cli env-delete` deletes one.
+- `Team Members`: invite users as Developer, Reader or Billing Owner, and remove members (permission-gated). To change someone's role, remove them and invite them again with the new one.
 - `Share Project`: copy share link.
-- `Notifications`: notification preference toggles.
+- `Notifications`: browser push alert toggle.
 - `AI Assistants`: the owner or a Developer lets people use the live site from their AI assistants (the actions in `site-actions.json`, approved exactly as listed; a deploy that changes them waits for the owner's or a Developer's review) and sets the daily call limit (100 to start; the owner or a Developer, here, with `sitemills-cli ai-assistants` in CLI releases that have it, or through the SiteMills connector; shown for every project while SiteMills has AI assistants' use of sites on, and wherever the setting is on so it can be turned off). See `docs/sitemills-platform/ui-guides/project-settings-and-danger-zone.md` section 9 and `docs/platform/site-actions.md`.
 - `Danger Zone`: delete project permanently.
 
@@ -213,7 +213,9 @@ What users can see and do:
 - Current tier and entitlement summary
 - Build/runtime/storage usage meters
 - Buy extra build/runtime credits
-- Upgrade/downgrade subscription via checkout
+- Upgrade the subscription via checkout; it starts right away
+- Downgrade or cancel. The project keeps its plan until the end of the period that's been paid for, and Billing shows the date with a **Keep {plan}** button to undo the change. With no paid period left (for example, the last payment failed), the plan changes right away
+- When someone else buys a plan for the project, such as a client taking over from the builder, the earlier payer's subscription isn't renewed: it ends with the period already paid for (right away if its last payment failed), and they get an email with the date. The project moves to the new plan as soon as it's paid for
 - View billing-side payment history for subscriptions and credit purchases
 
 #### Client Billing Handoff (`/portal/:projectId`)
@@ -252,22 +254,13 @@ What users can see and do:
 
 Purpose:
 
-- Configure branch job manifests and control runtime execution.
+- Inspect and control runtime execution of scheduled jobs declared in `contracts/jobs.json` (and implemented in `server/jobs.ts`).
 
-Configuration capabilities (branch-scoped):
-
-- Select branch context
-- Read/edit scheduled jobs configuration
-- Add, edit, remove jobs
-- Set trigger mode (`SCHEDULE` or `MANUAL`)
-- Build cadence in local time and save as UTC cron
-- Run job immediately from config rows
-
-Runtime capabilities (environment-scoped):
+Capabilities (environment-scoped):
 
 - Choose active environment (`DEV`, `STAGING`, `PROD`)
-- View runtime-registered job list and metrics
-- Run now, pause, resume
+- View runtime-registered job list and metrics (to add, edit, or remove jobs, update `contracts/jobs.json` and `server/jobs.ts` and deploy)
+- Run now, pause, resume (scheduled jobs and Run Now require the Advanced or Ultra plan; DEV never auto-fires on schedule)
 - View recent run history (status, trigger, duration, reason)
 
 ### Logging

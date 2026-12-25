@@ -2,6 +2,8 @@
 
 The backend runtime exposes `ctx.plaid` for securely launching Plaid Link, exchanging public tokens, and generating processor tokens to connect users' bank accounts directly with Dwolla.
 
+> **Paid plans only:** `ctx.plaid` isn't included in the Free plan. On a Free project, in every environment including the Working Draft, every call throws an error whose message starts with `integration_requires_paid_plan:`. Tell the user the feature needs the Basic plan or higher; upgrading takes effect on the next call.
+
 > **Bring Your Own Keys (Keystore Required):** SiteMills does not provide shared platform Plaid credentials. Every project using `ctx.plaid` must configure its own Plaid API credentials in the project **Keystore** (`ctx.env`). At runtime, `ctx.plaid` automatically reads your keys from Keystore for the active environment (`DEV`, `STAGING`, or `PROD`, with `GLOBAL` fallback).
 
 Use this when your app needs to:

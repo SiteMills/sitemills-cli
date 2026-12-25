@@ -2,6 +2,8 @@
 
 The backend runtime exposes `ctx.googlemaps` so handlers can perform geocoding, reverse geocoding, place lookups, and retrieve the API key.
 
+> **Paid plans only:** `ctx.googlemaps` isn't included in the Free plan. On a Free project, in every environment including the Working Draft, every call throws an error whose message starts with `integration_requires_paid_plan:`. Tell the user the feature needs the Basic plan or higher; upgrading takes effect on the next call.
+
 ## Key Configuration
 
 To use Google Maps, projects can either:
