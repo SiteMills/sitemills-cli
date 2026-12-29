@@ -16,6 +16,7 @@ Enforcement routing:
 
 - Project scope is derived from runtime context. Do not pass `projectId` in payloads.
 - Mutation methods (create/update/delete/bootstrap) require authenticated owner/admin runtime context.
+- In a preview they are refused for a test user (`loginAs`, `/api/test/mock-login`) that came through a preview link: roles count on the live site too. Checking and listing work.
 - Actor identity is derived from runtime context (`ctx.user.email` or `ctx.user.id`), not caller payload.
 - Resource strings passed to `ctx.permissions.*` are implicitly project-scoped by the platform. Simply pass relative paths (e.g., `leagues:summer-2026`, `leagues:*`, or `*`).
 - Action/resource wildcard matching uses `*`: it matches any run of characters, including none, and every other character matches itself.

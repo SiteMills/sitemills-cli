@@ -39,7 +39,7 @@ Resolve the recipient from authorized server records, never an unchecked browser
 Use this for private inbox/workspace updates. Ordinary channel names such as
 `admin:inbox` or `account:alice` are **not access controls**; never broadcast private
 messages on those channels. `__private__` rejects missing/invalid recipient routing
-instead of falling back to broadcast. This API does not currently deliver over SSE.
+instead of falling back to broadcast.
 
 Persist first, then send a small invalidation (for example `workspaceChanged`, `{}`).
 The frontend re-fetches its authorized snapshot. The framework browser client retains
@@ -138,11 +138,9 @@ await ctx.realtime.sendToUser('user:' + targetUserId, targetUserId, 'matchFound'
 
 ## Frontend: Connecting to Realtime
 
-The frontend uses either the pre-built `api/realtime-client.js` (WebSockets) or `api/sse-client.js` (Server-Sent Events) framework file.
-These files are automatically available in every project — do NOT create or overwrite them.
-Just import from them.
-
-### WebSockets (`api/realtime-client.js`)
+The frontend uses the pre-built `api/realtime-client.js` framework file.
+This file is automatically available in every project — do NOT create or overwrite it.
+Just import from it:
 
 ```typescript
 import { connect, subscribe, on, send, disconnect } from '../api/realtime-client.js';
@@ -168,32 +166,6 @@ disconnect();
 ```
 
 For full API reference: `read_file("api/realtime-client.js")`
-
-### Server-Sent Events (SSE) (`api/sse-client.js`)
-
-Provides a drop-in replacement that uses EventSource for unidirectional server-to-client streaming, and fallback HTTP POST requests for client-to-server messaging. Useful when WebSockets are blocked or unnecessary:
-
-```typescript
-import { connect, subscribe, on, send, disconnect } from '../api/sse-client.js';
-
-// Connect once on app startup
-await connect();
-
-// Subscribe to a channel
-subscribe('chat');
-
-// Listen for events
-on('chat', 'newMessage', (data) => { /* handle */ });
-
-// Send messages
-send('chat', 'sendMessage', { text: 'Hello!' });
-
-// Optional: unsubscribe or disconnect
-unsubscribe('chat');
-disconnect();
-```
-
-For full API reference: `read_file("api/sse-client.js")`
 
 ## Frontend Usage Example (Chat)
 
@@ -353,5 +325,5 @@ sdk.onRealtime('ops-admin', async (ctx, message) => {
 ## Realtime Implementation Classification
 
 When addressing realtime/multiplayer/WebSocket design or queries, explicitly classify the implementation surface:
-1. **Event-channel realtime:** `ctx.realtime` + `sdk.onRealtime(...)` + `api/realtime-client.js` (WebSockets) or `api/sse-client.js` (Server-Sent Events).
+1. **Event-channel realtime:** `ctx.realtime` + `sdk.onRealtime(...)` + `api/realtime-client.js`.
 2. **Browser peer-to-peer setup:** `ctx.p2p` + `api/p2p-client.js` + WebRTC offer/answer/ICE signaling on `__p2p__:<sessionId>` channels.

@@ -377,8 +377,10 @@ Workflow statuses:
 - `FAILED`
 - `TIMED_OUT`
 
+A project runs at most 5 workflows at once. The others stay `QUEUED` and start, oldest first, as those end.
 Retry attempts are controlled by `maxRetries` (default 2).
 Retry scheduling is queue-based with backoff and appears in the dashboard.
+A callback that couldn't be reached is retried with the same answer: the model isn't called, and credits aren't charged, again.
 A call cut off by a platform restart is retried like a failed attempt, counting toward `maxRetries`; one found more than a day later is marked `FAILED` with reason `interrupted`.
 
 ## Validation rules
@@ -402,6 +404,7 @@ The dashboard AI Workflows tab surfaces per-project workflow state including:
 - attempts and failure reason
 - token usage and total costs
 - callback route and timestamps
+- run logs (prompts and answers) are kept for 14 days, then deleted; cost totals remain in the project's credit history
 
 ## Anti-patterns
 

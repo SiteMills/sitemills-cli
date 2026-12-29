@@ -34,6 +34,7 @@ The owner of a project can connect their Google account to a website built with 
 - **Google Calendar** (`calendar.calendarlist.readonly`, `calendar.events.owned`): list the calendars, and see, add, change and delete events on calendars the owner owns.
 - **Gmail sending** (`gmail.send`): send email from the owner's address. SiteMills doesn't ask for permission to read, change or delete mail.
 - **Use**: only for what the website does with the connected services. Google user data isn't sold, used for advertising, or used to develop, improve or train AI models.
+- **AI processing**: when the owner asks the AI builder to test or fix a feature that uses Google, it may process the results it sees for that task. When the owner builds the website to use SiteMills' AI features with Google data, what it sends goes to the AI model providers in section 6. What an AI assistant connected to SiteMills reads (for example through MCP) goes to that assistant and its provider under their terms.
 - **Storage**: the long-lived authorization token is stored encrypted on SiteMills servers, short-lived access tokens stay in a private cache for up to an hour. Events, files and emails pass through to and from Google without copies being kept.
 - **Revocation**: disconnecting in Project Settings, another owner connecting theirs, or deleting the project deletes the stored tokens. The permission itself can be withdrawn on the Google Account's third-party connections page.
 
@@ -84,6 +85,7 @@ Every staff access above, allowed or refused, is recorded in an access log that 
 
 - **Export**: Users can export all code, database documents, and uploaded media at any time from the dashboard or via the SiteMills CLI.
 - **Deletion**: Deleting a project removes its runtime containers, database collections, storage objects, and environment secrets. If an abuse report names a deleted project, its stored files (uploads and media) are taken offline and kept until the report is resolved and for 30 days after, and, for a report of child sexual abuse material, for at least one year; they are then deleted automatically. Users can also permanently delete their SiteMills account at any time in **Account Settings → Account Management → Delete Account**, which deletes all solo projects they own, deletes their personal support cases (with their message history and read markers) and removes their account from other cases' participants, cancels active subscriptions, removes collaborator access from shared projects, removes them from the user lists of other people's sites they signed in to and removes every app role any site gave their email address, releases their `@username` handle, and revokes all sessions (if the user owns projects with active collaborators, those projects must first be transferred, have their collaborators removed, or be deleted).
+- **AI run logs**: The log of a site's calls to AI models, with their prompts and answers, is kept for 14 days, then deleted.
 - **Staff access records**: The record of staff access to projects and account details is kept for one year, then deleted.
 
 ## Related Platform Policies

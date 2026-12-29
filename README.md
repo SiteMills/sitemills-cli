@@ -344,22 +344,25 @@ sitemills-cli <command> [options]
   ```bash
   sitemills-cli whoami
   ```
-- **list**: List all projects owned by or shared with your account.
+- **list**: List all projects owned by or shared with your account. `--org` lists only the projects in one of your organizations (see **Organizations** below).
   ```bash
-  sitemills-cli list
+  sitemills-cli list [--org <org>]
+  sitemills-cli list --org @acme
   ```
 - **info**: Fetch comprehensive project information, metadata, deployment environment URLs, and branch preview links with `preview_token` bypass parameters.
   ```bash
   sitemills-cli info <projectId>
   ```
-- **import**: Import a local project directory into a new SiteMills project. `<projectName>` names the new project; to rename an existing one, use `set-name`.
+- **import** (or **create**): Import a local project directory into a new SiteMills project. `<projectName>` names the new project; to rename an existing one, use `set-name`. `--org` creates it in one of your organizations instead of your own (see **Organizations** below).
   ```bash
-  sitemills-cli import <projectName> <inputDir>
+  sitemills-cli import <projectName> <inputDir> [--org <org>]
+  sitemills-cli create "Acme Store" ./store --org @acme
   ```
-- **seed**: Seed a local folder from a SiteMills direct project template.
+- **seed**: Seed a local folder from a SiteMills direct project template. Takes `--org` like `import`.
   ```bash
-  sitemills-cli seed <projectName> [outputDir]
+  sitemills-cli seed <projectName> [outputDir] [--org <org>]
   ```
+- **Organizations** (`--org <org>`): commands that list or create projects (`list`, `import`/`create`, `seed`, `game create`) take an organization; commands on a project don't, because the project already belongs to one, and refuse `--org`. Give an org ID (`org_` followed by 32 hex digits), a business org's handle (`@acme` or `acme`, in any case), or `personal` for your own org. Without `--org`, a new project goes to your own org and `list` shows every project. A value that isn't one of your orgs is refused, and your orgs are listed with your role in each. Owners and Developers of an org can create projects in it; Readers and Billing members can't, so the CLI refuses before sending anything. After creating, the CLI checks that SiteMills put the project in the org you chose, and fails if it didn't (the error gives the new project's ID).
 - **Folder commands** (`check`, `push`, `commit`, `deploy`): `[dir]` defaults to the current folder and must be a folder created by `export` or `import`. You can always pass `<projectId> [dir]` instead.
 - **export**: Download an app's code into a folder and link the folder to the app, so `check`, `push`, `commit`, and `deploy` work inside it without IDs.
   ```bash
@@ -585,7 +588,7 @@ Manage background and scheduled jobs defined in `contracts/jobs.json` and implem
   ```
 - **game create**: Create a new app from a starter game, in a folder linked to it. The folder gets the game's files, the engine and its reference, `server/framework/ENGINE.md`. Each starter game's files are also readable in [docs/games/templates](docs/games/templates).
   ```bash
-  sitemills-cli game create "<name>" [folder] --template <id>
+  sitemills-cli game create "<name>" [folder] --template <id> [--org <org>]
   sitemills-cli game create "Kart Party" --template racing
   ```
 
@@ -867,6 +870,7 @@ How the CLI stays current depends on how you installed it:
 - `--write <file>`: Write a kit's assets to this file as `GAME_ASSETS` (`game-assets kit`).
 - `--overwrite`: Let `--write` replace an existing file.
 - `--template <id>`: The starter game for `game create` (list them with `game templates`).
+- `--org <org>`: For `list`, `import`/`create`, `seed` and `game create`: the organization (an org ID, a handle such as `@acme`, or `personal`). Other commands refuse it. See **Organizations** above.
 - `--page <n>`: Page of results for `sites search` (1 to 50, default 1).
 - `--page-size <n>`: Sites per page for `sites search` (1 to 20, default 10).
 - `--as-user <email>`: For `call`, act as this app user (the handler's `ctx.user`), on the Working Draft only.

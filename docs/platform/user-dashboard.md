@@ -288,7 +288,7 @@ Purpose:
 
 What users can see and do:
 
-- Workflow list with status chips and timestamps
+- Workflow list with status chips and timestamps, for the last 14 days
 - Filters (`All`, `Active`, `Failed/Timed Out`)
 - Summary totals (active/completed/failed, credits)
 - Prompt/response previews (expandable)
