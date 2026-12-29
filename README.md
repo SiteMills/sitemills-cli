@@ -182,11 +182,11 @@ Non-production environments (**DEV**, **STAGING**, and **Branch Previews**) are 
 1. **Unauthenticated / Guest Access**:
    When you run `sitemills-cli info <projectId>`, `sitemills-cli deploy ...`, `sitemills-cli push ...`, or `sitemills-cli list-branches`, the CLI automatically attaches a cryptographically signed JWT parameter (`?preview_token=...`) to non-production URLs.
    - Send this complete link to clients, QA testers, or open it in incognito/private windows.
-   - Upon first visit, SiteMills validates the token and sets a secure `preview_bypass_token` cookie for that session.
+   - Upon first visit, SiteMills validates the token and sets a secure cookie that lasts as long as the link.
    - The user can then navigate internal links, API requests, and pages without needing the parameter repeated.
 
 2. **What Happens When the Token Expires?**:
-   - Preview tokens have an expiration lifetime.
+   - A preview link works for 7 days after it was made. To end every link earlier, run `sitemills-cli revoke-preview-links <projectId>`.
    - If an unauthenticated user opens an expired link or the cookie expires, they will receive:
      ```text
      Authentication required. Please log in to SiteMills.
@@ -353,7 +353,7 @@ sitemills-cli <command> [options]
   ```bash
   sitemills-cli info <projectId>
   ```
-- **import** (or **create**): Import a local project directory into a new SiteMills project. `<projectName>` names the new project; to rename an existing one, use `set-name`. `--org` creates it in one of your organizations instead of your own (see **Organizations** below).
+- **import** (or **create**): Import a local project directory into a new SiteMills project. `<projectName>` names the new project; to rename an existing one, use `set-name`. Files SiteMills adds to the project, such as `src/services/api-client.ts`, are written into the directory too; files already there stay as they are. `--org` creates it in one of your organizations instead of your own (see **Organizations** below).
   ```bash
   sitemills-cli import <projectName> <inputDir> [--org <org>]
   sitemills-cli create "Acme Store" ./store --org @acme

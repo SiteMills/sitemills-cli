@@ -535,6 +535,7 @@ Use these for precise error correction without guessing.
 | Get Env Vars | `GET` | `/api/v1/agent/projects/{id}/env?environment=...` |
 | Set Env Var | `PUT` | `/api/v1/agent/projects/{id}/env/{name}` |
 | Get Preview Token | `GET` | `/api/v1/agent/projects/{id}/preview-token` |
+| Revoke Preview Links | `POST` | `/api/v1/agent/projects/{id}/preview-links/revoke` |
 | Deploy Project | `POST` | `/api/v1/agent/projects/{id}/deploy` |
 | Create Checkpoint | `POST` | `/api/v1/agent/projects/{id}/checkpoint` |
 | Get Logs | `GET` | `/api/v1/agent/projects/{id}/logs` |
@@ -667,6 +668,16 @@ Generates a cryptographically signed JWT preview token for unauthenticated acces
 https://<site-address>-dev.sitemills.com/?preview_token=<previewToken>
 https://<site-address>--<branchSlug>.sitemills.com/?preview_token=<previewToken>
 ```
+
+A token works for 7 days after it was made.
+
+### Revoke preview links
+
+Ends every preview link made so far for the project, within 30 seconds, and returns a token for new links.
+
+**Endpoint:** `POST /api/v1/agent/projects/{id}/preview-links/revoke`
+
+**Response:** `revokedBefore` (the time before which links no longer work) and `previewToken`.
 
 ---
 
