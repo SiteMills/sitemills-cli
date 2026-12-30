@@ -197,6 +197,21 @@ A command that fails or is refused exits with 1 and the reason. When a change go
 
 ---
 
+## 7. Android Apps & Google Play (TWA)
+
+Every SiteMills app loads `window.SiteMillsMobile` automatically via `pwa-client.js`, with built-in web browser fallbacks across all environments (`Working Draft`, `DEV`, `STAGING`, and `PROD`). The seven methods are `isTwa()`, `isNativeApp()`, `getCapabilities()`, `getDeviceInfo()`, `share({ title, text, url })`, `haptic(style)`, and `openExternalUrl(url)` (`https://` only inside Android). Calls inside an Android TWA reject with `CAPABILITY_DISABLED` when disabled, reject with `UNSAFE_URL` for non-`https://` external URLs, and time out after `10s`.
+
+When Android app packaging is enabled for an environment (rolling out progressively), project owners and developers can package a live `PROD` site as a signed Android Trusted Web Activity (TWA) APK or Google Play AAB from **Settings → Mobile App (TWA)** (`https://sitemills.com/project/<projectId>/settings`):
+
+- **1. Readiness**: Six live preflight checks (`httpsLive`, `customDomain`, `viewportMeta`, `manifest`, `icon512`, and `/privacy`, up to `256 KiB` each).
+- **2. Configure**: App Name, Short Name, colors, optional version overrides, adaptive icon baking (with monogram fallback), and five opt-in capabilities (`haptics` and `share` pre-selected in the UI; `play-billing`, `notifications`, and `location`).
+- **3. Build & Test**: Signed APK/AAB builds with automatic `versionCode` increments, encrypted isolated signing keystores, and single-use 10-minute QR test install links for APKs.
+- **4. Play Launch Kit**: One-click Play Store Graphics Pack ZIP (generated `512×512` monogram badge, `1024×500` feature graphic, automated `450×800` screenshots on single-label `*.sitemills.com` hosts — skipped on custom domains — listing draft, and README), live Digital Asset Links (`/.well-known/assetlinks.json`) verification and SHA-256 fingerprint sync, and optional Direct Google Play Upload (requires uploading the very first `.aab` manually in Play Console and inviting the service account with *Release manager* access; pushes completed `PROD` `.aab` builds only).
+
+See [Android Apps & Google Play (TWA)](platform/mobile-apps.md) for the full guide and strict TypeScript helper example.
+
+---
+
 ## Project URLs & Deployment Hostnames
 
 SiteMills clearly distinguishes between the **Platform Management Dashboard** and the **Live Deployed Client Applications**:

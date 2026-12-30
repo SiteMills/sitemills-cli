@@ -114,6 +114,7 @@ SiteMills apps are built on declarative contracts, automatic RPC discovery, sand
 | **[Error Diagnostics & Troubleshooting](docs/ERROR_DIAGNOSTICS_AND_TROUBLESHOOTING.md)** | Intelligent CLI error hint engine, debugging MongoDB queries (e.g. `$regex has to be a string`, unknown operators), TypeScript compilation errors, RPC routing mismatches, and mutation count drift. | `sitemills-cli help errors` |
 | **[Games Guide](docs/GAMES_GUIDE.md)** | 3D multiplayer games on the SiteMills game engine (Roblox's classes and services in TypeScript, rooms, phones): start from a starter game (`game create "<name>" --template racing`), what's in the folder, the engine's reference (`server/framework/ENGINE.md`), check, push and play; art and sound from the game asset library; 2D games with Phaser. Every starter game's files are in [docs/games/templates](docs/games/templates). | `sitemills-cli help games` |
 | **[Site Actions](docs/platform/site-actions.md)** | Letting people use your live site from their own AI assistant: `site-actions.json` at the project's root (actions, typed input fields, the rules), how calls run (anonymously, on the live site only), cost and limits, and turning it on in Settings → AI assistants. | — |
+| **[Android Apps & Google Play](docs/platform/mobile-apps.md)** | Packaging live sites as signed Android Trusted Web Activities (APK/AAB) in Settings → Mobile App (TWA), single-use QR test installs, Play Store Graphics Pack, Direct Play Upload, and the `window.SiteMillsMobile` API with web fallbacks. | — |
 
 ---
 
