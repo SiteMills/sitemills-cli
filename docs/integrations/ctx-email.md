@@ -54,15 +54,17 @@ Typical success response:
 ## Example Handler
 
 ```typescript
-export async function sendContactReceipt(ctx, { email, name, message }) {
-    if (!email || !name || !message) {
-        throw new Error('email, name, and message are required');
+export async function sendContactReceipt(ctx, { email }) {
+    if (!email) {
+        throw new Error('email is required');
     }
 
+    // Anyone can type anyone's address into a public form. So this email holds nothing the visitor wrote, not even
+    // their name: otherwise the form can be used to send spam.
     await ctx.email.send({
         to: email,
-        subject: `Thanks for contacting us, ${name}`,
-        body: `<p>We received your message:</p><blockquote>${message}</blockquote>`
+        subject: 'Thanks for contacting us',
+        body: '<p>We received your message and will reply soon.</p>'
     });
 
     return { sent: true };

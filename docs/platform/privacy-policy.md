@@ -21,6 +21,7 @@ This document summarizes SiteMills Inc.'s Privacy Policy, data protection practi
 - **Prompts & Workspace Inputs**: Natural language instructions and chat messages provided to the AI builder to synthesize code.
 - **Project Files & Media**: Custom code, configuration files, images, branding assets, and database documents stored in project collections.
 - **Platform Secrets**: Third-party API keys and OAuth credentials (e.g. Stripe, Dwolla, custom databases) configured in project environments are stored in AES-256 encrypted platform vaults.
+- **Calls to the Phone Line**: When someone calls 1-866-645-5702, a computer turns what they say into text. SiteMills keeps that text, the option they pressed and their phone number, to call them back. Calls aren't recorded.
 
 ### B. Automated Telemetry & Diagnostics
 - **Edge Metrics**: IP addresses, user-agents, request timestamps, and latency across proxy routes.
@@ -55,7 +56,9 @@ SiteMills works with vetted infrastructure and platform subprocessors:
 - **Stripe**: Payment processing and billing subscriptions (PCI-DSS Level 1).
 - **Cloudflare**: Global edge proxy, DDoS mitigation, CDN media delivery, and SSL management.
 - **AI Model Providers**: Google (Gemini API), under Google's terms for paid services. Google does not use prompts or responses to improve its products. It logs them for a limited time to detect abuse, keep its services secure and meet legal requirements, and it stores requests that use Google Search for 30 days. Generating a 3D model sends the picture it is made from to fal.ai, which stores the request and its result for 90 days by default.
+- **Google (Gmail)**: The emails SiteMills sends, such as notices, invitations and support replies, and the emails that sites send with `ctx.email`.
 - **MongoDB**: Encrypted database clustering for Collections DB.
+- **Twilio**: Calls to the phone line, including turning what callers say into text, and text messages. It keeps its own record of each call, with the phone number.
 
 ## 7. SiteMills Staff Access to Projects and Data
 
@@ -86,6 +89,7 @@ Every staff access above, allowed or refused, is recorded in an access log that 
 - **Export**: Users can export all code, database documents, and uploaded media at any time from the dashboard or via the SiteMills CLI.
 - **Deletion**: Deleting a project removes its runtime containers, database collections, storage objects, and environment secrets. If an abuse report names a deleted project, its stored files (uploads and media) are taken offline and kept until the report is resolved and for 30 days after, and, for a report of child sexual abuse material, for at least one year; they are then deleted automatically. Users can also permanently delete their SiteMills account at any time in **Account Settings → Account Management → Delete Account**, which deletes all solo projects they own, deletes their personal support cases (with their message history and read markers) and removes their account from other cases' participants, cancels active subscriptions, removes collaborator access from shared projects, removes them from the user lists of other people's sites they signed in to and removes every app role any site gave their email address, releases their `@username` handle, and revokes all sessions (if the user owns projects with active collaborators, those projects must first be transferred, have their collaborators removed, or be deleted).
 - **AI run logs**: The log of a site's calls to AI models, with their prompts and answers, is kept for 14 days, then deleted.
+- **Phone calls**: What a caller said, and their phone number, are deleted 90 days after SiteMills finishes their request, and a year after the call at the latest, or sooner when they ask at `privacy@sitemills.com`.
 - **Staff access records**: The record of staff access to projects and account details is kept for one year, then deleted.
 
 ## Related Platform Policies
